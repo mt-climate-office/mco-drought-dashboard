@@ -181,6 +181,9 @@
             <option value="svpdi">SVPDI — Standardized Vapor Pressure Deficit Index</option>
             <option value="sddi">SDDI — Standardized Dry Days Index</option>
           </optgroup>
+          <optgroup label="── Snowpack ──">
+            <option value="snodas-swe">SWE — SNODAS Standardized Anomaly</option>
+          </optgroup>
           <optgroup label="── Soil Moisture ──">
             <option value="hhp-sm-shallow" data-flag="In Review" data-flag-tip="Headwaters Hydrology Project (HHP) KGML soil moisture is a knowledge-guided machine learning model that predicts daily soil moisture for the conterminous US, reported here as a Soil Moisture Index (SMI) — a beta-distribution parametric standardized anomaly against a 30-year climatology. Negative values indicate drier-than-normal soils; positive values wetter-than-normal. This shallow (0–10 cm) product (1/7/15/30-day timescales) is in the review pipeline and not yet officially published. Values are provisional. Please contact zachary.hoylman@umontana.edu for details.">HHP Soil Moisture — SMI (Soil Moisture Index)</option>
           </optgroup>
@@ -201,9 +204,6 @@
             <option value="vpd-pctile">Vapor Pressure Deficit (VPD) — Percentile</option>
             <option value="vpd-pon">Vapor Pressure Deficit (VPD) — Percent of Normal</option>
             <option value="vpd-dev">Vapor Pressure Deficit (VPD) — Departure</option>
-          </optgroup>
-          <optgroup label="── Snowpack ──">
-            <option value="snodas-swe">SWE — SNODAS Standardized Anomaly</option>
           </optgroup>
           <optgroup label="── Vegetation ──">
             <option value="vhi">VHI — Vegetation Health Index (NOAA STAR)</option>
@@ -308,6 +308,12 @@
         <div id="usgs-btn-row">
           <button id="usgs-btn" type="button">
             <span>Current USGS Percentiles</span>
+          </button>
+        </div>
+        <div style="font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);margin-top:10px;margin-bottom:4px;">Snowpack</div>
+        <div id="snotel-btn-row">
+          <button id="snotel-btn" type="button">
+            <span>SNOTEL SWE Percentiles</span>
           </button>
         </div>
         <!-- CONUS Soil Moisture Stations (Beta SMI) — temporarily removed;
@@ -663,6 +669,24 @@
   <div class="sf-leg-row"><span class="sf-swatch" style="background:#325CFE"></span>90–95%</div>
   <div class="sf-leg-row"><span class="sf-swatch" style="background:#4030E3"></span>95–98%</div>
   <div class="sf-leg-row"><span class="sf-swatch" style="background:#303B83"></span>98–100%</div>
+</div>
+
+<!-- SNOTEL SWE percentile legend -->
+<div id="snotel-legend" class="legend-mod" style="display:none">
+  <div class="sf-leg-title">SNOTEL SWE Percentile</div>
+  <div class="sf-leg-period" id="snotel-date"></div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#730000"></span>0–2%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#E60000"></span>2–5%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#FFAA00"></span>5–10%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#FCD37F"></span>10–20%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#FFFF00"></span>20–30%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#FFFFFF;border:1px solid #ccc"></span>30–70%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#C6F0FF"></span>70–80%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#73B2FF"></span>80–90%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#0070FF"></span>90–95%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#0000C8"></span>95–98%</div>
+  <div class="sf-leg-row"><span class="sf-swatch" style="background:#00007D"></span>98–100%</div>
+  <div class="sf-leg-period">Grey marker: record too short for normals</div>
 </div>
 
 <!-- Montana Mesonet soil moisture legend -->
@@ -1544,6 +1568,7 @@ function showLegendEl(el) {
 
   const SPECS = {
     'sf-legend':      { name: 'Streamflow',     ts: '· %ile',    ends: ['low', 'high'], dots: true },
+    'snotel-legend':  { name: 'SNOTEL SWE',     ts: '· %ile',    ends: ['low', 'high'], dots: true },
     'usdm-legend':    { name: 'Drought Monitor', ts: '',              ends: ['D0', 'D4'] },
     'mesonet-legend': { name: 'Soil Moisture',  ts: '· Mesonet', ends: ['Exc. Dry', 'Exc. Wet'], dots: true },
     'vhi-legend':     { name: 'Vegetation',     ts: '· VHI',     ends: ['stress', 'healthy'] }
@@ -2967,7 +2992,7 @@ map.on('pointermove', function(e) {
     } else if (layer === usdmLayer) {
       const dm = feature.get('DM');
       tooltipText = USDM_DM_LABELS[dm] || ('D' + dm);
-    } else if (layer === usgsStreamLayer) {
+    } else if (layer === usgsStreamLayer || layer === snotelLayer) {
       tooltipText = feature.get('_tooltip') || '';
     } else if (layer === ghcnLayer) {
       var gName = feature.get('_ghcnName') || 'GHCNd Station';
@@ -3438,8 +3463,10 @@ map.on("click", function(e) {
   var zonalType = '';
   var pluginHit = false;
   var ghcnHit = null;
+  var snotelHit = null;
   map.forEachFeatureAtPixel(e.pixel, function(feature, layer) {
-    if (zonalHit || pluginHit || ghcnHit) return;
+    if (zonalHit || pluginHit || ghcnHit || snotelHit) return;
+    if (layer === snotelLayer) { snotelHit = feature; return; }
     if (layer === countyAvgLayer) { zonalHit = feature; zonalType = 'County'; }
     else if (layer === stateAvgLayer) { zonalHit = feature; zonalType = 'State'; }
     else if (layer === tribalAvgLayer) { zonalHit = feature; zonalType = 'Tribal Nation'; }
@@ -3450,6 +3477,9 @@ map.on("click", function(e) {
 
   // If a plugin marker (e.g. Mesonet) was clicked, let the plugin handle it
   if (pluginHit) return;
+
+  // SNOTEL station: open its seasonal SWE plot
+  if (snotelHit) { showSnotelPanel(snotelHit); return; }
 
   // GHCN station click popup
   if (ghcnHit) {
@@ -3911,6 +3941,197 @@ document.getElementById("usgs-btn").addEventListener("click", async function () 
   map.addLayer(usgsStreamLayer);
   this.classList.add("is-on");
   showLegendEl(document.getElementById("sf-legend"));
+  stackRightLegends();
+});
+
+/* ════════════════════════════════════════════════════════════════
+   SNOTEL STATION OVERLAY (SWE percentile + seasonal plots)
+   Data: MCO's processed NRCS SNOTEL archive — see
+   github.com/mt-climate-office/mco-snotel (CONSUMERS.md). The "snodas"
+   role shares its reference years with the SNODAS normals and is the
+   only one plotted daily; "fitted" matches the SNODAS standardized layer.
+   ════════════════════════════════════════════════════════════════ */
+const SNOTEL_BASE   = "https://data2.climate.umt.edu/snotel/";
+const SNOTEL_ROLE   = "snodas";
+const SNOTEL_FLAVOR = "fitted";
+const SNOTEL_FLAVOR_LABEL = "Fitted History";
+// Percentile classes + colours as published for the plots, so a marker
+// matches the band its observed line sits in.
+const SNOTEL_BREAKS = [2, 5, 10, 20, 30, 70, 80, 90, 95, 98];
+const SNOTEL_COLORS = ["#730000","#E60000","#FFAA00","#FCD37F","#FFFF00","#FFFFFF",
+                       "#C6F0FF","#73B2FF","#0070FF","#0000C8","#00007D"];
+const SNOTEL_NO_NORMAL_COLOR = "#9e9e9e";
+let snotelLayer = null, snotelLoaded = false;
+let snotelInfo = null; // { date, periodLabel, plotDir, plotPeriod, plotDate }
+
+function snotelColor(ptile) {
+  if (ptile == null || isNaN(ptile)) return SNOTEL_NO_NORMAL_COLOR;
+  for (var i = 0; i < SNOTEL_BREAKS.length; i++) if (ptile <= SNOTEL_BREAKS[i]) return SNOTEL_COLORS[i];
+  return SNOTEL_COLORS[SNOTEL_COLORS.length - 1];
+}
+function _ordinal(p) {
+  return p + ((p%100>=11&&p%100<=13)?'th':(p%10===1)?'st':(p%10===2)?'nd':(p%10===3)?'rd':'th');
+}
+function snotelPtileText(ptile) {
+  if (ptile == null || isNaN(ptile)) return 'no normal (short record)';
+  return _ordinal(Math.round(ptile)) + ' percentile';
+}
+
+async function loadSnotel() {
+  const [hp, fzstd] = await Promise.all([
+    import("https://cdn.jsdelivr.net/npm/hyparquet/+esm"),
+    import("https://cdn.jsdelivr.net/npm/fzstd@0.1.1/+esm")
+  ]);
+  const compressors = { ZSTD: function(input) {
+    return fzstd.decompress(input instanceof Uint8Array ? input : new Uint8Array(input));
+  } };
+  async function getBuf(path) {
+    const r = await fetch(SNOTEL_BASE + path);
+    if (!r.ok) throw new Error('SNOTEL HTTP ' + r.status + ': ' + path);
+    return r.arrayBuffer();
+  }
+  function readRows(buf, opts) {
+    return new Promise(function(resolve, reject) {
+      hp.parquetRead(Object.assign({ file: buf, rowFormat: 'object', compressors: compressors,
+        onComplete: resolve }, opts || {})).catch(reject);
+    });
+  }
+  const isoDay = function(d) { return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10); };
+
+  const manResp = await fetch(SNOTEL_BASE + "daily/latest/manifest.json");
+  if (!manResp.ok) throw new Error('SNOTEL manifest HTTP ' + manResp.status);
+  const man = await manResp.json();
+  const [stBuf, pcBuf] = await Promise.all([
+    getBuf("stations.parquet"),
+    getBuf("daily/latest/percentiles_" + SNOTEL_ROLE + ".parquet")
+  ]);
+
+  const stations = await readRows(stBuf, {
+    columns: ['triplet','station','state','name','elevation_ft','latitude','longitude','active'] });
+
+  const want = function(r) { return r.flavor === SNOTEL_FLAVOR && isoDay(r.date) === man.date; };
+  const rows = (await readRows(pcBuf, { columns: ['flavor','date','triplet','swe','swe_ptile'] })).filter(want);
+  const obs = {};
+  rows.forEach(function(r) { obs[r.triplet] = r; });
+
+  // Plots: only link a date whose completion marker exists.
+  const normalsDir = (man.normals && man.normals[SNOTEL_ROLE]) || '';
+  const m = /wy(\d{4})-(\d{4})/.exec(normalsDir);
+  snotelInfo = {
+    date: man.date,
+    periodLabel: m ? ('WY' + m[1] + '–' + m[2]) : SNOTEL_ROLE,
+    plotDir: null, plotPeriod: null, plotDate: null
+  };
+  const plotDir = man.plots && man.plots[SNOTEL_ROLE];
+  if (plotDir) {
+    const parts = plotDir.split('/');
+    const pDate = parts[parts.length - 1], pPeriod = parts[parts.length - 2];
+    try {
+      const idx = await fetch(SNOTEL_BASE + plotDir + '/index_' + pPeriod + '_' + pDate + '.json');
+      if (idx.ok) { snotelInfo.plotDir = plotDir; snotelInfo.plotPeriod = pPeriod; snotelInfo.plotDate = pDate; }
+    } catch (e) { /* no plots today — markers still work */ }
+  }
+
+  const features = [];
+  stations.forEach(function(s) {
+    const o = obs[s.triplet];
+    // CONUS dashboard: skip Alaska, retired stations, and stations with no SWE today.
+    if (!o || !s.active || s.state === 'AK' || s.latitude == null || s.longitude == null) return;
+    const ptile = (o.swe_ptile == null || isNaN(o.swe_ptile)) ? null : o.swe_ptile;
+    const f = new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([s.longitude, s.latitude])));
+    f.setProperties({
+      _snName: s.name, _snState: s.state, _snStation: s.station, _snTriplet: s.triplet,
+      _snElev: s.elevation_ft, _snSwe: o.swe, _snPtile: ptile, _snColor: snotelColor(ptile),
+      _tooltip: s.name + ' (' + s.state + '): ' + (o.swe != null ? o.swe.toFixed(1) + ' in SWE, ' : '') + snotelPtileText(ptile)
+    });
+    features.push(f);
+  });
+
+  // Triangles, so SNOTEL reads apart from the round USGS / GHCNd markers.
+  const styleCache = {};
+  snotelLayer = new ol.layer.Vector({
+    source: new ol.source.Vector({ features: features }),
+    style: function(feature) {
+      const c = feature.get('_snColor');
+      if (!styleCache[c]) {
+        styleCache[c] = new ol.style.Style({
+          image: new ol.style.RegularShape({
+            points: 3, radius: 9,
+            fill: new ol.style.Fill({ color: c }),
+            stroke: new ol.style.Stroke({ color: '#000', width: 0.9 })
+          })
+        });
+      }
+      return styleCache[c];
+    },
+    updateWhileAnimating: true,
+    updateWhileInteracting: true,
+    zIndex: 13
+  });
+
+  const dEl = document.getElementById('snotel-date');
+  if (dEl) dEl.textContent = formatDate(snotelInfo.date) + ' · ' + snotelInfo.periodLabel + ' normals';
+  snotelLoaded = true;
+}
+
+function snotelPlotUrl(station) {
+  if (!snotelInfo || !snotelInfo.plotDir) return null;
+  return SNOTEL_BASE + snotelInfo.plotDir + '/' + SNOTEL_FLAVOR + '/' + station + '_swe_' +
+    snotelInfo.plotPeriod + '_' + SNOTEL_FLAVOR + '_' + snotelInfo.plotDate + '.png';
+}
+
+// Station click: seasonal SWE plot in the shared side panel.
+function showSnotelPanel(feature) {
+  const swe = feature.get('_snSwe'), elev = feature.get('_snElev');
+  document.getElementById("flow-panel-title").textContent =
+    feature.get('_snName') + ' (' + feature.get('_snState') + ')';
+  document.getElementById("flow-panel-sub").textContent =
+    'SNOTEL · ' + (swe != null ? swe.toFixed(1) + ' in SWE · ' : '') + snotelPtileText(feature.get('_snPtile'));
+  const content = document.getElementById("flow-panel-content");
+  content.innerHTML = "";
+  const note = document.createElement("div");
+  note.style.cssText = "font-size:0.72rem;color:var(--text-muted);padding:6px 4px 2px;line-height:1.5;";
+  note.textContent = SNOTEL_FLAVOR_LABEL + ' · ' + snotelInfo.periodLabel + ' normals · ' +
+    (elev != null ? Math.round(elev).toLocaleString() + ' ft · ' : '') + 'data valid ' + formatDate(snotelInfo.date);
+  const url = snotelPlotUrl(feature.get('_snStation'));
+  if (url) {
+    const img = document.createElement("img");
+    img.alt = "Seasonal snow water equivalent for " + feature.get('_snName');
+    img.onerror = function() { img.remove(); note.textContent = 'No plot is available for this station today. ' + note.textContent; };
+    img.src = url;
+    content.appendChild(img);
+  } else {
+    note.textContent = "Today's plots are not published yet. " + note.textContent;
+  }
+  content.appendChild(note);
+  const panel = document.getElementById("flow-panel");
+  if (panel._dragged) {
+    const r = panel.getBoundingClientRect();
+    if (r.right < 0 || r.left > window.innerWidth || r.bottom < 0 || r.top > window.innerHeight) {
+      panel.style.left = ""; panel.style.top = "60px"; panel.style.right = "10px"; panel._dragged = false;
+    }
+  }
+  panel.classList.add("visible");
+}
+
+document.getElementById("snotel-btn").addEventListener("click", async function () {
+  const isOn = snotelLayer && map.getLayers().getArray().includes(snotelLayer);
+  if (isOn) {
+    map.removeLayer(snotelLayer);
+    this.classList.remove("is-on");
+    document.getElementById("snotel-legend").style.display = "none";
+    stackRightLegends();
+    return;
+  }
+  if (!snotelLoaded) {
+    showSpinner('Loading SNOTEL stations…');
+    try { await loadSnotel(); }
+    catch (e) { console.error('SNOTEL load failed:', e); return; }
+    finally { hideSpinner(); }
+  }
+  map.addLayer(snotelLayer);
+  this.classList.add("is-on");
+  showLegendEl(document.getElementById("snotel-legend"));
   stackRightLegends();
 });
 
@@ -6427,6 +6648,7 @@ function _collectActiveDataSources() {
   }
   if (usgsStreamLayer && map.getLayers().getArray().includes(usgsStreamLayer)) sources.add("USGS");
   if (ghcnLayer && map.getLayers().getArray().includes(ghcnLayer)) sources.add("GHCNd/NOAA");
+  if (snotelLayer && map.getLayers().getArray().includes(snotelLayer)) sources.add("NRCS SNOTEL");
   const mesoLeg = document.getElementById("mesonet-legend");
   if (mesoLeg && mesoLeg.style.display !== "none") sources.add("Montana Mesonet");
   if (usdmLayer && map.getLayers().getArray().includes(usdmLayer)) sources.add("USDM/NDMC");
@@ -6445,6 +6667,7 @@ const ATTRIB_LINKS = {
   'USGS':               'https://waterdata.usgs.gov/nwis',
   'USDM/NDMC':          'https://droughtmonitor.unl.edu/',
   'SNODAS':             'https://www.nohrsc.noaa.gov/nsa/',
+  'NRCS SNOTEL':        'https://github.com/mt-climate-office/mco-snotel',
   'Montana Mesonet':    'https://climate.umt.edu/mesonet/',
   'HHP':                'https://climate.umt.edu/',
   'NOAA STAR / NESDIS': 'https://www.star.nesdis.noaa.gov/smcd/emb/vci/VH/vh_browse.php'
@@ -6761,8 +6984,25 @@ function drawUsdmFooterLegend(ctx, footerY, startX, sc) {
   ctx.textAlign = "left";
 }
 
+function drawSnotelFooterLegend(ctx, footerY, startX, sc) {
+  const leg = document.getElementById("snotel-legend");
+  if (!leg || leg.style.display === "none") return 0;
+  return _drawDotRowFooterLegend(ctx, footerY, startX, sc, "SNOTEL SWE Percentile", [
+    { color: "#730000", label: "0–2%" },
+    { color: "#E60000", label: "2–5%" },
+    { color: "#FFAA00", label: "5–10%" },
+    { color: "#FCD37F", label: "10–20%" },
+    { color: "#FFFF00", label: "20–30%" },
+    { color: "#FFFFFF", label: "30–70%" },
+    { color: "#C6F0FF", label: "70–80%" },
+    { color: "#73B2FF", label: "80–90%" },
+    { color: "#0070FF", label: "90–95%" },
+    { color: "#0000C8", label: "95–98%" },
+    { color: "#00007D", label: "98–100%" }
+  ]);
+}
+
 function drawStreamflowFooterLegend(ctx, footerY, startX, sc) {
-  const et = getExportTheme();
   // Only draw if the streamflow legend is visible on the map
   const sfLeg = document.getElementById("sf-legend");
   if (!sfLeg || sfLeg.style.display === "none") return 0;
@@ -6780,8 +7020,12 @@ function drawStreamflowFooterLegend(ctx, footerY, startX, sc) {
     { color: "#4030E3", label: "95–98%" },
     { color: "#303B83", label: "98–100%" }
   ];
+  return _drawDotRowFooterLegend(ctx, footerY, startX, sc, "Streamflow Percentile", rows);
+}
 
-  const title = "Streamflow Percentile";
+// A titled row of marker dots with a label under each (export footer).
+function _drawDotRowFooterLegend(ctx, footerY, startX, sc, title, rows) {
+  const et = getExportTheme();
   const titleFS = Math.round(13 * sc);
   const labelFS = Math.round(11 * sc);
   const circleR = Math.round(6 * sc);
@@ -7623,6 +7867,9 @@ async function takeScreenshot(exportScale) {
     if (typeof usgsStreamLayer !== 'undefined' && usgsStreamLayer && map.getLayers().getArray().includes(usgsStreamLayer)) {
       overlayParts.push('USGS Streamflow');
     }
+    if (typeof snotelLayer !== 'undefined' && snotelLayer && map.getLayers().getArray().includes(snotelLayer)) {
+      overlayParts.push('SNOTEL SWE');
+    }
     if (typeof markerLayer !== 'undefined' && markerLayer && map.getLayers().getArray().includes(markerLayer)) {
       overlayParts.push('MT Mesonet');
     }
@@ -7834,6 +8081,8 @@ async function takeScreenshot(exportScale) {
       }
       const sfRx = drawStreamflowFooterLegend(targetCtx, footerContentY, rx0, sc);
       if (sfRx) rx0 = sfRx;
+      const snRx = drawSnotelFooterLegend(targetCtx, footerContentY, rx0, sc);
+      if (snRx) rx0 = snRx;
       const mesoRx = drawMesonetFooterLegend(targetCtx, footerContentY, rx0, sc);
       if (mesoRx) rx0 = mesoRx;
       if (ghcnLayer && map.getLayers().getArray().includes(ghcnLayer) && _ghcnScaleFn) {
@@ -8266,6 +8515,7 @@ const PARTNERS = [
   ]},
   { tier: 'National Data Providers', entries: [
     { name: 'gridMET', short: 'gM', href: 'https://www.climatologylab.org/gridmet.html', note: 'Abatzoglou 2013 — daily ~4 km gridded meteorology.' },
+    { name: 'NRCS SNOTEL', short: 'SNT', href: 'https://wcc.sc.egov.usda.gov/awdbRestApi/', note: 'USDA NRCS National Water and Climate Center — snow telemetry station data.' },
     { name: 'NOHRSC SNODAS', short: 'SNO', href: 'https://www.nohrsc.noaa.gov/nsa/', note: 'NOAA National Weather Service — daily snow water equivalent.' },
     { name: 'NOAA GHCNd', short: 'GHC', href: 'https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily', note: 'Global Historical Climatology Network Daily — in-situ station data.' },
     { name: 'USGS NWIS', short: 'USG', href: 'https://waterdata.usgs.gov/nwis', note: 'U.S. Geological Survey — streamflow percentiles.' },
