@@ -88,7 +88,7 @@ async function loadDepthLayer(map) {
       if (!mesoStyleCache[c]) {
         mesoStyleCache[c] = new ol.style.Style({
           image: new ol.style.Circle({
-            radius: 6,
+            radius: 7, // same footprint as the SNOTEL / USGS markers
             fill: new ol.style.Fill({ color: c }),
             stroke: new ol.style.Stroke({ color: '#000', width: 0.8 })
           })

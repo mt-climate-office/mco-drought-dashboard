@@ -185,7 +185,7 @@
             <option value="snodas-swe">SWE — SNODAS Standardized Anomaly</option>
           </optgroup>
           <optgroup label="── Soil Moisture ──">
-            <option value="hhp-sm-shallow" data-flag="In Review" data-flag-tip="Headwaters Hydrology Project (HHP) KGML soil moisture is a knowledge-guided machine learning model that predicts daily soil moisture for the conterminous US, reported here as a Soil Moisture Index (SMI) — a beta-distribution parametric standardized anomaly against a 30-year climatology. Negative values indicate drier-than-normal soils; positive values wetter-than-normal. This shallow (0–10 cm) product (1/7/15/30-day timescales) is in the review pipeline and not yet officially published. Values are provisional. Please contact zachary.hoylman@umontana.edu for details.">HHP Soil Moisture — SMI (Soil Moisture Index)</option>
+            <option value="hhp-sm-shallow" data-flag="In Review" data-flag-tip="Headwaters Hydrology Project (HHP) KGML soil moisture is a knowledge-guided machine learning model that predicts daily soil moisture for the conterminous US, reported here as a Soil Moisture Index (SMI) — a beta-distribution parametric standardized anomaly against a 30-year climatology. Negative values indicate drier-than-normal soils; positive values wetter-than-normal. This daily product is in the review pipeline and not yet officially published. Values are provisional. Please contact zachary.hoylman@umontana.edu for details.">HHP Soil Moisture — SMI (Soil Moisture Index)</option>
           </optgroup>
           <optgroup label="── Streamflow ──">
             <option value="hhp" data-flag="In Review" data-flag-tip="Headwaters Hydrology Project (HHP) KGML streamflow is a knowledge-guided machine learning model that predicts daily streamflow for every HUC10 basin in the conterminous US, using a soft-gated ensemble of four LSTM flow architectures masked by a separate wet/dry gate model — 50 trained models in all (5 model types × 10 cross-validation folds) — over GridMET forcing. It produces daily gated-ensemble streamflow plus a Stagge-formulation percentile/SSI classification against a 30-year climatology. This dataset is in the review pipeline and not yet officially published. Values are preliminary. Please contact zachary.hoylman@umontana.edu for details.">HHP Streamflow (Modelled Percentiles)</option>
@@ -889,26 +889,87 @@ const STREAMFLOW_COLORS  = [
 ];
 const streamflowScale = chroma.scale(STREAMFLOW_COLORS).classes(STREAMFLOW_BREAKS);
 
-const HHP_BASE_URL = "https://data.climate.umt.edu/share/hhp_v2_test/hhp-kgml-test";
+// HHP products live on S3 (data2.climate.umt.edu/hhp/), published nightly from the DGX.
+const HHP_S3_BASE = "https://data2.climate.umt.edu/hhp";
+const HHP_BASE_URL = HHP_S3_BASE + "/streamflow/latest/huc10";
 const HHP_BASEMAP_URL = HHP_BASE_URL + "/huc10-basemap.topojson";
 const HHP_PERCENTILES_URL = HHP_BASE_URL + "/huc10-current-percentiles_latest.json";
-const HHP_PLOT_BASE = HHP_BASE_URL + "/plots/huc10";
+// Nightly manifest: names the dated percentiles JSON and the dated plot folder
+// (plots have no latest/ copy). Written last each night, so everything it points
+// to is complete. `plots` is null if that night's plot upload failed.
+const HHP_MANIFEST_URL = HHP_S3_BASE + "/streamflow/latest/manifest.json";
+const HHP_PLOT_ROOT = HHP_S3_BASE + "/streamflow/operational/huc10/plots";
+let hhpManifest = null;
+async function loadHhpManifest() {
+  try {
+    const r = await fetch(HHP_MANIFEST_URL);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    hhpManifest = await r.json();
+  } catch (e) {
+    console.warn("HHP manifest unavailable, using latest files:", e);
+    hhpManifest = null;
+  }
+  return hhpManifest;
+}
+function _hhpManifestUrl(key) {
+  return (hhpManifest && key) ? ((hhpManifest.base_url || (HHP_S3_BASE + "/")) + key) : null;
+}
+// Candidate plot URLs for a basin, newest first: the manifest's folder, then the
+// two previous nightly folders (covers a failed plot upload or a missing manifest).
+function hhpPlotUrls(huc10) {
+  const tail = "/huc4=" + huc10.slice(0, 4) + "/huc10-" + huc10 + ".png";
+  const urls = [];
+  const m = hhpManifest;
+  if (m && m.plots && m.plot_pattern) {
+    urls.push(_hhpManifestUrl(m.plot_pattern.replace("{huc4}", huc10.slice(0, 4)).replace("{id}", huc10)));
+  }
+  const base = (m && /^\d{4}-\d{2}-\d{2}$/.test(m.date || "")) ? new Date(m.date + "T00:00:00Z") : new Date();
+  for (let back = (m && m.plots) ? 1 : 0; back <= 3 && urls.length < 3; back++) {
+    const d = new Date(base.getTime() - back * 86400000).toISOString().slice(0, 10);
+    const u = HHP_PLOT_ROOT + "/" + d + tail;
+    if (urls.indexOf(u) === -1) urls.push(u);
+  }
+  return urls;
+}
 const HHP_NO_FIT_COLOR = "#9e9e9e";  // grey for basins with no reliable climatology fit
 
-// HHP KGML soil moisture (SMI). 1/7/15/30-day timescales (provisional); depths below.
-// (Padded-preview build temporarily used a flat {depth}/smi_latest.tif layout — reverted.)
-const HHP_SM_BASE = "https://data.climate.umt.edu/share/hhp-kgml-soil-moisture";
+// HHP KGML soil moisture (SMI), provisional; depths below. Only the daily (1d)
+// product is produced, at a flat {depth}/smi_latest.tif layout on S3. The
+// per-timescale map is kept so more timescales can be added if they ship.
+const HHP_SM_BASE = HHP_S3_BASE + "/soil-moisture/latest";
 // Build the per-timescale COG URL map for a given depth folder.
 function hhpSmUrlsForDepth(depth) {
   return {
-    "1d":  HHP_SM_BASE + "/" + depth + "/smi-1d-provisional/smi_latest.tif",
-    "7d":  HHP_SM_BASE + "/" + depth + "/smi-7d-provisional/smi_latest.tif",
-    "15d": HHP_SM_BASE + "/" + depth + "/smi-15d-provisional/smi_latest.tif",
-    "30d": HHP_SM_BASE + "/" + depth + "/smi-30d-provisional/smi_latest.tif"
+    "1d": HHP_SM_BASE + "/" + depth + "/smi_latest.tif"
   };
 }
 const HHP_SM_SHALLOW_URLS = hhpSmUrlsForDepth("shallow");
 const HHP_SM_MIDDLE_URLS  = hhpSmUrlsForDepth("middle");
+// Nightly manifest → dated, write-once COGs. The latest/ files above can lag
+// behind the CDN cache, so they are only the fallback when the manifest is
+// unreachable (or omits a depth whose upload failed). Every SMI load awaits
+// this promise before reading the URL maps; it never rejects.
+const HHP_SM_MANIFEST_URL = HHP_SM_BASE + "/manifest.json";
+const hhpSmManifestReady = (async function () {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(function () { ctl.abort(); }, 5000);
+    const r = await fetch(HHP_SM_MANIFEST_URL, { signal: ctl.signal });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const m = await r.json();
+    const base = m.base_url || (HHP_S3_BASE + "/");
+    const maps = { shallow: HHP_SM_SHALLOW_URLS, middle: HHP_SM_MIDDLE_URLS };
+    Object.keys(maps).forEach(function (depth) {
+      const d = m.depths && m.depths[depth];
+      if (d && d.smi_1d) maps[depth]["1d"] = base + d.smi_1d;
+    });
+    return m;
+  } catch (e) {
+    console.warn("HHP soil moisture manifest unavailable, using latest files:", e);
+    return null;
+  }
+})();
 // Depth options (timescale-strip-style selector). Flip `ready` to true when the
 // middle (10–50 cm) product ships; its data lives under the "middle/" folder.
 const HHP_SM_MIDDLE_READY = true;
@@ -928,13 +989,10 @@ function validSmDepth(v) {
 }
 // SMI timescale options shown in the timescale strip when an SMI layer is active.
 const HHP_SM_TIMESCALES = [
-  { value: "1d",  label: "Daily" },
-  { value: "7d",  label: "7d" },
-  { value: "15d", label: "15d" },
-  { value: "30d", label: "30d" }
+  { value: "1d",  label: "Daily" }
 ];
 const HHP_SM_DEFAULT_TS = "1d";
-// Flip to true to expose the SMI timescale picker (1/7/15/30-day) in the sidebar
+// Flip to true to expose the SMI timescale picker in the sidebar
 // and convergence. Locked to 1d (daily instantaneous) for now; plumbing is kept.
 const HHP_SM_SHOW_TIMESCALES = false;
 let activeSmTS = HHP_SM_DEFAULT_TS;
@@ -980,9 +1038,10 @@ function hhpPercentile(empirical, stagge, q) {
 // stagge_percentile, ssi, q_mm_d, gate_dry_prob_median, fit_status, plus a
 // derived `pctile` (0-1) chosen per hhpPercentile().
 async function fetchHhpFeatureCollection() {
+  const man = await loadHhpManifest();
   const [topoResp, recResp] = await Promise.all([
-    fetch(HHP_BASEMAP_URL),
-    fetch(HHP_PERCENTILES_URL)
+    fetch(_hhpManifestUrl(man && man.files && man.files.basemap_topojson) || HHP_BASEMAP_URL),
+    fetch(_hhpManifestUrl(man && man.files && man.files.json) || HHP_PERCENTILES_URL)
   ]);
   const [topo, recs] = await Promise.all([topoResp.json(), recResp.json()]);
   const records = recs.records || {};
@@ -1151,7 +1210,7 @@ const VAR_CONFIG = {
   'tmax-dev':     { label: "Maximum Temperature — Departure (\u00b0F)", prefix: "tmax-dev_", paletteGroup: 'dyn_diverging', defaultPalette: 'bluered', reversed: false, dynamic: true, dynamicType: 'diverging', cToF: true, unit: '\u00b0F', attribution: "gridMET", description: "Daily maximum temperature departure from the long-term normal, expressed in degrees Fahrenheit. Positive values indicate warmer-than-normal conditions; negative values indicate cooler-than-normal conditions." },
   'snodas-swe': { label: "SWE Standardized (SNODAS)",         prefix: null,            paletteGroup: 'idx_diverging',  defaultPalette: 'usdm',    reversed: false, breaks: USDM_BREAKS,        labelFmt: v => v.toFixed(1),    dynamic: false, isSnodas: true, nodata: -32768, rawScale: 0.01, attribution: "SNODAS", description: "Standardized Snow Water Equivalent (SWE) anomaly from SNODAS, processed by the Montana Climate Office using a Zero-Inflated Gamma distribution with its parameters smoothed through the year. Values are in standard deviations, interpreted like SPI: negative values indicate below-normal snowpack, positive values indicate above-normal snowpack. Updated daily." },
   'snodas-swe-raw': { label: "SWE Current (SNODAS)",             prefix: null,            paletteGroup: 'dyn_sequential', defaultPalette: 'viridis', reversed: true,  dynamic: true, dynamicType: 'sequential', isSnodas: true, isSnodasRaw: true, nodata: -32768, rawScale: 1, mmToIn: true, unit: 'in', attribution: "SNODAS", description: "Current Snow Water Equivalent (SWE) from SNODAS in inches. Shows the total water content of the snowpack for today. Higher values indicate deeper or denser snowpack. Updated daily." },
-  'hhp-sm-shallow': { label: "HHP Soil Moisture — SMI", fullLabel: "HHP Soil Moisture — SMI (Soil Moisture Index)", prefix: null, isHhpSm: true, smTimescales: HHP_SM_TIMESCALES, smUrls: HHP_SM_SHALLOW_URLS, hidePeriod: true, paletteGroup: 'idx_diverging', defaultPalette: 'usdm', reversed: false, breaks: USDM_BREAKS, labelFmt: v => v.toFixed(1), dynamic: false, rawScale: 1, nodata: -9999, nanNodata: true, attribution: "HHP", description: "Headwaters Hydrology Project (HHP) KGML soil moisture, reported as a Soil Moisture Index (SMI) — a beta-distribution parametric standardized anomaly against a 30-year climatology. Interpreted like SPI: negative values indicate drier-than-normal soils, positive values wetter-than-normal. This shallow (0–10 cm) product is available at 1-, 7-, 15-, and 30-day timescales and is provisional and in review." },
+  'hhp-sm-shallow': { label: "HHP Soil Moisture — SMI", fullLabel: "HHP Soil Moisture — SMI (Soil Moisture Index)", prefix: null, isHhpSm: true, smTimescales: HHP_SM_TIMESCALES, smUrls: HHP_SM_SHALLOW_URLS, hidePeriod: true, paletteGroup: 'idx_diverging', defaultPalette: 'usdm', reversed: false, breaks: USDM_BREAKS, labelFmt: v => v.toFixed(1), dynamic: false, rawScale: 1, nodata: -9999, nanNodata: true, attribution: "HHP", description: "Headwaters Hydrology Project (HHP) KGML soil moisture, reported as a Soil Moisture Index (SMI) — a beta-distribution parametric standardized anomaly against a 30-year climatology. Interpreted like SPI: negative values indicate drier-than-normal soils, positive values wetter-than-normal. This product is a daily estimate and is provisional and in review." },
   hhp:          { label: "HHP Streamflow (Modelled Percentiles)", prefix: null,            paletteGroup: null,             defaultPalette: null,      reversed: false, dynamic: false, noRaster: true, attribution: "HHP", description: "Headwaters Hydrology Project (HHP) KGML streamflow is a knowledge-guided machine learning (KGML) model that predicts daily streamflow for every HUC10 basin in the conterminous US, using a soft-gated ensemble of four LSTM flow architectures (SingleExpert, TwoExpertAverage, MoE, MoeDynamic) masked by a separate wet/dry gate model — 50 trained models in all (5 model types × 10 cross-validation folds) — over GridMET meteorological forcing. Operationally it produces daily gated-ensemble streamflow plus a Stagge-formulation percentile/SSI classification against a 30-year climatology, shown here as USDM-style drought-to-wet bands with per-basin time-series plots on click." },
   vhi:          { label: "VHI",                             prefix: null,            paletteGroup: null,             defaultPalette: null,      reversed: false, dynamic: false, noRaster: true, tileLayer: true, attribution: "NOAA STAR / NESDIS", description: "Vegetation Health Index (VHI) from NOAA NESDIS / STAR — a satellite-derived weekly composite combining the Vegetation Condition Index (VCI) and Temperature Condition Index (TCI) from VIIRS-NOAA20 (J01) at 500 m. Low values (red/pink) indicate stressed vegetation; high values (blue) indicate healthy vegetation. Imagery is provided as map tiles directly from NESDIS — per-pixel values, zonal averages, and custom color ranges are not available." },
 };
@@ -2471,6 +2530,7 @@ async function getCurrentZonalRaster() {
   if (!cfg || cfg.noRaster) return null;
   var url, useZstd = false;
   if (cfg.isHhpSm) {
+    await hhpSmManifestReady;
     url = hhpSmUrl();
   } else if (cfg.isSnodas) {
     url = cfg.isSnodasRaw
@@ -3901,7 +3961,7 @@ async function loadUsgsStreamflow() {
     if (!usgsStyleCache[c]) {
       usgsStyleCache[c] = new ol.style.Style({
         image: new ol.style.Circle({
-          radius: 4.5,
+          radius: 7, // same footprint as the SNOTEL triangles
           fill: new ol.style.Fill({ color: c }),
           stroke: new ol.style.Stroke({ color: '#000', width: 0.8 })
         })
@@ -5446,6 +5506,7 @@ async function renderLayer(georaster, varKey, ts, period, paletteKey, rangeOverr
     var url;
     var nodata = cfg.nodata || -9999;
     if (cfg.isHhpSm) {
+      await hhpSmManifestReady;
       url = hhpSmUrl();
     } else if (cfg.isSnodas) {
       // SNODAS uses ZSTD compression — load via geotiff.js directly + DataTile
@@ -5565,6 +5626,7 @@ async function loadLayer(varKey, ts, period) {
 
   var url;
   if (cfg.isHhpSm) {
+    await hhpSmManifestReady;
     url = hhpSmUrl();
   } else if (cfg.isSnodas) {
     url = SNODAS_SWE_STD_URL;
@@ -6223,8 +6285,10 @@ function applyConvergence() {
     } else if (ci.isHhpSm) {
       // SMI: standardized float COG (DEFLATE). Resampled to the reference grid like SNODAS.
       // Honor the row's timescale when it maps to an SMI product; else fall back to default.
-      var smUrl = (ci.smUrls && ci.smUrls[l.ts]) || ci.url;
-      return GeoTIFF.fromUrl(smUrl).then(function(tiff) {
+      return hhpSmManifestReady.then(function() {
+        var smUrl = (ci.smUrls && (ci.smUrls[l.ts] || ci.smUrls[HHP_SM_DEFAULT_TS])) || ci.url;
+        return GeoTIFF.fromUrl(smUrl);
+      }).then(function(tiff) {
         return tiff.getImage().then(function(image) {
           return image.readRasters().then(function(rasters) {
             return { data: rasters[0], width: image.getWidth(), height: image.getHeight(), bbox: image.getBoundingBox(), isHhpSm: true };
@@ -7587,6 +7651,7 @@ async function downloadGeoTIFF() {
     sourceUrl = SNODAS_SWE_STD_URL;
     filename = 'snodas_swe_standardized_' + dateStr + '.tif';
   } else if (cfg.isHhpSm) {
+    await hhpSmManifestReady;
     sourceUrl = hhpSmUrl();
     filename = 'hhp_smi_' + activeSmDepth + '_' + activeSmTS + '_' + dateStr + '.tif';
   } else if (cfg.isCdd) {
@@ -8288,8 +8353,15 @@ function showFlowPanel(f) {
   const content = document.getElementById("flow-panel-content");
   content.innerHTML = "";
   const img = document.createElement("img");
-  const huc4 = huc10.slice(0, 4);
-  img.src = `${HHP_PLOT_BASE}/huc4=${huc4}/huc10-${huc10}.png?cacheBust=${Date.now()}`;
+  // Dated plot folders are write-once, so no cache-busting; step back a night on 404.
+  const plotUrls = hhpPlotUrls(huc10);
+  let plotIdx = 0;
+  img.onerror = function () {
+    plotIdx++;
+    if (plotIdx < plotUrls.length) img.src = plotUrls[plotIdx];
+    else { img.onerror = null; content.innerHTML = '<div style="padding:12px;opacity:.8">Plot not available for this basin.</div>'; }
+  };
+  img.src = plotUrls[0];
   img.alt = "Current flow plot";
   content.appendChild(img);
   const panel = document.getElementById("flow-panel");
