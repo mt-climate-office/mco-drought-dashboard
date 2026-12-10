@@ -291,7 +291,7 @@
         <div id="period-strip">
           <button class="period-btn active" data-period="rolling-30" id="period-btn-rolling" aria-label="Rolling 30-year reference period"></button>
           <button class="period-btn" data-period="fixed-1991-2020" id="period-btn-fixed" aria-label="WMO 1991–2020 climate normal"></button>
-          <button class="period-btn" data-period="full" id="period-btn-full" aria-label="Full period of record"></button>
+          <button class="period-btn" data-period="full" id="period-btn-full" aria-label="Period of record (longest available)"></button>
         </div>
       </div>
 
@@ -378,7 +378,7 @@
           <div class="depth-strip conv-seg" data-conv-group="period" style="flex:1;">
             <button type="button" class="depth-btn active" data-value="rolling-30">Rolling 30-Yr</button>
             <button type="button" class="depth-btn" data-value="fixed-1991-2020">1991&ndash;2020</button>
-            <button type="button" class="depth-btn" data-value="full">Full Period</button>
+            <button type="button" class="depth-btn" data-value="full">Period of Record</button>
           </div>
         </div>
         <div style="margin-top:6px;display:flex;gap:10px;align-items:center;">
@@ -657,7 +657,7 @@
 <!-- Streamflow percentile legend -->
 <div id="sf-legend" class="legend-mod" style="display:none">
   <div class="sf-leg-title">Streamflow Percentile</div>
-  <div class="sf-leg-period">Rolling 30-yr Climatology</div>
+  <div class="sf-leg-period" id="sf-leg-period">Rolling 30-yr Climatology</div>
   <div class="sf-leg-row"><span class="sf-swatch" style="background:#730000"></span>0–2%</div>
   <div class="sf-leg-row"><span class="sf-swatch" style="background:#E60000"></span>2–5%</div>
   <div class="sf-leg-row"><span class="sf-swatch" style="background:#FFAA00"></span>5–10%</div>
@@ -1201,12 +1201,12 @@ const VAR_CONFIG = {
   sddi:         { label: "SDDI",                            prefix: null,            isCdd: true,                    paletteGroup: 'idx_diverging',  defaultPalette: 'usdm',    reversed: true,  breaks: USDM_BREAKS,        labelFmt: v => v.toFixed(2),   dynamic: false, attribution: "gridMET", description: "Standardized Dry Days Index (SDDI) measures how anomalous the current dry-day streak is relative to the same calendar day's climatology (Stagge et al. 2015 mixed Weibull/gamma estimator — the same method SPI uses, applied to streak length instead of precipitation totals). Positive values indicate a longer-than-normal dry streak (drought); this is inverted relative to SPI/SPEI, matching EDDI/SVPDI convention. Note: 2026-05-27 is a known zeroed artifact in the upstream gridMET record; any streak spanning that date is inflated by one day." },
   'precip-pon':   { label: "Precipitation — % of Normal",     prefix: "precip-pon_",   paletteGroup: 'pon',            defaultPalette: 'brbg',    reversed: false, dynamic: true,  dynamicType: 'diverging_centered', center: 100, clampMin: 0, attribution: "gridMET", description: "Precipitation expressed as a percentage of the long-term normal for the selected period. Values below 100% indicate below-normal precipitation; values above 100% indicate above-normal precipitation." },
   'precip-dev':   { label: "Precipitation — Departure (in)",   prefix: "precip-dev_",   paletteGroup: 'dyn_diverging',  defaultPalette: 'brbg',    reversed: false, dynamic: true,  dynamicType: 'diverging',  unit: 'in', mmToIn: true, attribution: "gridMET", description: "Precipitation departure from the long-term normal, expressed in inches. Negative values indicate a precipitation deficit; positive values indicate a surplus." },
-  'precip-pctile':{ label: "Precipitation — Percentile",      prefix: "precip-pctile_",paletteGroup: 'pctile',         defaultPalette: 'usdm',    reversed: false, breaks: BRBG_BREAKS_PCTILE, labelFmt: v => (v * 100).toFixed(0) + '%',   dynamic: false, attribution: "gridMET", description: "Precipitation expressed as a percentile relative to the historical distribution. Low percentiles (near 0) indicate unusually dry conditions; high percentiles (near 1) indicate unusually wet conditions." },
+  'precip-pctile':{ label: "Precipitation — Percentile",      prefix: "precip-pctile_",paletteGroup: 'pctile',         defaultPalette: 'usdm',    reversed: false, breaks: BRBG_BREAKS_PCTILE, labelFmt: v => (v * 100).toFixed(0) + '%',   dynamic: false, attribution: "gridMET", description: "Precipitation expressed as a percentile relative to the historical distribution. Low percentiles (near 0) indicate unusually dry conditions; high percentiles (near 1) indicate unusually wet conditions. A value of exactly 0% is a record low and 100% a record high for the reference period." },
   'precip-in':    { label: "Precipitation — Accumulation (in)",prefix: "precip-mm_",   paletteGroup: 'dyn_sequential', defaultPalette: 'viridis', reversed: true,  dynamic: true,  dynamicType: 'sequential', mmToIn: true, attribution: "gridMET", description: "Total accumulated precipitation over the selected period, expressed in inches. This is the raw precipitation total without comparison to a historical baseline." },
   'vpd-pon':      { label: "VPD — Percent of Normal",         prefix: "vpd-pon_",      paletteGroup: 'pon',            defaultPalette: 'brbg',    reversed: true,  dynamic: true,  dynamicType: 'diverging_centered', center: 100, clampMin: 0, attribution: "gridMET", description: "Vapor pressure deficit expressed as a percentage of the long-term normal. Values above 100% indicate higher-than-normal atmospheric dryness; values below 100% indicate lower-than-normal dryness." },
   'vpd-dev':      { label: "VPD — Departure",                 prefix: "vpd-dev_",      paletteGroup: 'dyn_diverging',  defaultPalette: 'brbg',    reversed: true,  dynamic: true,  dynamicType: 'diverging',  attribution: "gridMET", description: "Vapor pressure deficit departure from the long-term normal. Positive values indicate anomalously high atmospheric dryness; negative values indicate anomalously moist atmospheric conditions." },
-  'vpd-pctile':   { label: "VPD — Percentile",                prefix: "vpd-pctile_",   paletteGroup: 'pctile',         defaultPalette: 'usdm',    reversed: true,  breaks: RDBU_BREAKS,         labelFmt: v => (v * 100).toFixed(0) + '%',   dynamic: false, attribution: "gridMET", description: "Vapor pressure deficit expressed as a percentile relative to the historical distribution. High percentiles indicate anomalously high evaporative demand and atmospheric dryness." },
-  'tmax-pctile':  { label: "Maximum Temperature — Percentile",prefix: "tmax-pctile_",  paletteGroup: 'pctile',         defaultPalette: 'usdm',    reversed: true,  breaks: RDBU_BREAKS,         labelFmt: v => (v * 100).toFixed(0) + '%',   dynamic: false, attribution: "gridMET", description: "Daily maximum temperature expressed as a percentile relative to the historical distribution. High percentiles indicate anomalously warm temperatures that can intensify drought conditions." },
+  'vpd-pctile':   { label: "VPD — Percentile",                prefix: "vpd-pctile_",   paletteGroup: 'pctile',         defaultPalette: 'usdm',    reversed: true,  breaks: RDBU_BREAKS,         labelFmt: v => (v * 100).toFixed(0) + '%',   dynamic: false, attribution: "gridMET", description: "Vapor pressure deficit expressed as a percentile relative to the historical distribution. High percentiles indicate anomalously high evaporative demand and atmospheric dryness. A value of exactly 0% is a record low and 100% a record high for the reference period." },
+  'tmax-pctile':  { label: "Maximum Temperature — Percentile",prefix: "tmax-pctile_",  paletteGroup: 'pctile',         defaultPalette: 'usdm',    reversed: true,  breaks: RDBU_BREAKS,         labelFmt: v => (v * 100).toFixed(0) + '%',   dynamic: false, attribution: "gridMET", description: "Daily maximum temperature expressed as a percentile relative to the historical distribution. High percentiles indicate anomalously warm temperatures that can intensify drought conditions. A value of exactly 0% is a record low and 100% a record high for the reference period." },
   'tmax-dev':     { label: "Maximum Temperature — Departure (\u00b0F)", prefix: "tmax-dev_", paletteGroup: 'dyn_diverging', defaultPalette: 'bluered', reversed: false, dynamic: true, dynamicType: 'diverging', cToF: true, unit: '\u00b0F', attribution: "gridMET", description: "Daily maximum temperature departure from the long-term normal, expressed in degrees Fahrenheit. Positive values indicate warmer-than-normal conditions; negative values indicate cooler-than-normal conditions." },
   'snodas-swe': { label: "SWE Standardized (SNODAS)",         prefix: null,            paletteGroup: 'idx_diverging',  defaultPalette: 'usdm',    reversed: false, breaks: USDM_BREAKS,        labelFmt: v => v.toFixed(1),    dynamic: false, isSnodas: true, nodata: -32768, rawScale: 0.01, attribution: "SNODAS", description: "Standardized Snow Water Equivalent (SWE) anomaly from SNODAS, processed by the Montana Climate Office using a Zero-Inflated Gamma distribution with its parameters smoothed through the year. Values are in standard deviations, interpreted like SPI: negative values indicate below-normal snowpack, positive values indicate above-normal snowpack. Updated daily." },
   'snodas-swe-raw': { label: "SWE Current (SNODAS)",             prefix: null,            paletteGroup: 'dyn_sequential', defaultPalette: 'viridis', reversed: true,  dynamic: true, dynamicType: 'sequential', isSnodas: true, isSnodasRaw: true, nodata: -32768, rawScale: 1, mmToIn: true, unit: 'in', attribution: "SNODAS", description: "Current Snow Water Equivalent (SWE) from SNODAS in inches. Shows the total water content of the snowpack for today. Higher values indicate deeper or denser snowpack. Updated daily." },
@@ -1804,17 +1804,20 @@ function setCddThresholdVisible(show) {
    PERIOD TOGGLE
    ════════════════════════════════════════════════════════════════ */
 const _currentYear = new Date().getFullYear();
-const _rolling30Start = _currentYear - 29;
+// Rolling 30-year window = the 30 complete years before the current one; the
+// current year is not part of its own reference distribution.
+const _rolling30End = _currentYear - 1;
+const _rolling30Start = _currentYear - 30;
 function getPeriodLabel(period) {
   if (!period) return '';
-  if (period === "rolling-30")      return `Rolling 30-Year (${_rolling30Start}\u2013${_currentYear})`;
+  if (period === "rolling-30")      return `Rolling 30-Year (${_rolling30Start}\u2013${_rolling30End})`;
   if (period === "fixed-1991-2020") return `1991\u20132020 Climate Normal`;
-  return `Full Period (1979\u2013${_currentYear})`;
+  return `Period of Record (longest available)`;
 }
 function getPeriodShortLabel(period) {
-  if (period === "rolling-30")      return `Rolling 30-Yr<br><span style="font-size:0.66rem;opacity:0.78">${_rolling30Start}\u2013${_currentYear}</span>`;
+  if (period === "rolling-30")      return `Rolling 30-Yr<br><span style="font-size:0.66rem;opacity:0.78">${_rolling30Start}\u2013${_rolling30End}</span>`;
   if (period === "fixed-1991-2020") return `Climate Normal<br><span style="font-size:0.66rem;opacity:0.78">1991\u20132020</span>`;
-  return `Full Period<br><span style="font-size:0.66rem;opacity:0.78">1979\u2013${_currentYear}</span>`;
+  return `Period of Record<br><span style="font-size:0.66rem;opacity:0.78">longest available</span>`;
 }
 document.getElementById("period-btn-rolling").innerHTML = getPeriodShortLabel("rolling-30");
 document.getElementById("period-btn-fixed").innerHTML   = getPeriodShortLabel("fixed-1991-2020");
@@ -2309,9 +2312,9 @@ function updateVarInfo(varKey) {
     var method = getConvMethod();
     var period = getConvPeriod();
     var convPeriodText;
-    if (period === "rolling-30")           convPeriodText = `a rolling 30-year baseline (${_rolling30Start}\u2013${_currentYear})`;
+    if (period === "rolling-30")           convPeriodText = `a rolling 30-year baseline (${_rolling30Start}\u2013${_rolling30End})`;
     else if (period === "fixed-1991-2020") convPeriodText = `the WMO 1991\u20132020 climate normal`;
-    else                                   convPeriodText = `the full historical record (1979\u2013${_currentYear})`;
+    else                                   convPeriodText = `each dataset's full period of record (the longest available, through last year)`;
 
     var html = '<p><b>Convergence of Evidence</b> combines multiple standardized drought indices into a single composite map. ';
     html += 'By examining where multiple independent metrics agree, areas of high confidence in drought classification can be identified.</p>';
@@ -2367,11 +2370,11 @@ function updateVarInfo(varKey) {
   // Reference period in plain English
   var periodText;
   if (activePeriod === "rolling-30")
-    periodText = `Anomalies are calculated relative to a rolling 30-year baseline (${_rolling30Start}\u2013${_currentYear}), which tracks the contemporary climate.`;
+    periodText = `Anomalies are calculated relative to a rolling 30-year baseline (${_rolling30Start}\u2013${_rolling30End}), which tracks the contemporary climate. The current year is not part of its own baseline.`;
   else if (activePeriod === "fixed-1991-2020")
     periodText = `Anomalies are calculated relative to the WMO 1991\u20132020 climate normal \u2014 the standard fixed reference used internationally for climate monitoring.`;
   else
-    periodText = `Anomalies are calculated relative to the full historical record (1979\u2013${_currentYear}), providing a long-term perspective.`;
+    periodText = `Anomalies are calculated relative to the full period of record \u2014 the longest record available through last year, which varies by dataset and station network \u2014 providing a long-term perspective.`;
 
   var isRaw = (varKey === "precip-in");
 
@@ -2506,11 +2509,14 @@ async function loadZonalRaster(url, useZstd) {
   }
   var image = await tiff.getImage();
   var rasters = await image.readRasters();
+  var nd = image.getGDALNoData();
   var info = {
     data: rasters[0],
     w: image.getWidth(),
     h: image.getHeight(),
-    bbox: image.getBoundingBox()
+    bbox: image.getBoundingBox(),
+    // Declared nodata (null when the file declares none, NaN for float NaN fills).
+    nodata: (nd === null || nd === undefined) ? null : nd
   };
   _zonalRasterCache.set(url, info);
   return info;
@@ -2541,7 +2547,7 @@ async function getCurrentZonalRaster() {
     url = await resolveLayerUrl(cfg.prefix, activeTS, activePeriod);
   }
   var r = await loadZonalRaster(url, useZstd);
-  return { data: r.data, w: r.w, h: r.h, bbox: r.bbox, cfg: cfg, isConv: false };
+  return { data: r.data, w: r.w, h: r.h, bbox: r.bbox, nodata: r.nodata, cfg: cfg, isConv: false };
 }
 
 /* Per-type generation counter guards against stale async completions
@@ -2585,6 +2591,9 @@ async function _computeZonalAveragesInner(srcLayer, type, zIdx, myGen) {
   var resX = (bbox[2] - bbox[0]) / w;
   var resY = (bbox[3] - bbox[1]) / h;
   var isConv = !!raster.isConv;
+  // 0 is a real value (a record-low percentile is exactly 0, SPI can be 0.00), so it
+  // is only treated as missing when the file declares no nodata value of its own.
+  var zeroIsNodata = !isConv && (raster.nodata === null || raster.nodata === undefined || raster.nodata === 0);
   var isConvMode = isConv && raster.convMethod === 'mode';
   var cfg = raster.cfg || VAR_CONFIG[activeVar];
   var scale = cfg ? (cfg.rawScale || 0.01) : 0.01;
@@ -2634,9 +2643,10 @@ async function _computeZonalAveragesInner(srcLayer, type, zIdx, myGen) {
         totalInside++;
         var raw = data[row * w + col];
         if (isNaN(raw) || !isFinite(raw) || raw === -9999 || raw <= -9000) continue;
-        // Outside the COG extent, getData() returns 0 — treat as nodata for
-        // centesimal indices. SNODAS raw SWE legitimately has 0 (no snow).
-        if (raw === 0 && !isConv && cfg && !cfg.isSnodasRaw) continue;
+        if (raw === raster.nodata) continue;
+        // Files with no declared nodata may use 0 as fill. SNODAS raw SWE
+        // legitimately has 0 (no snow).
+        if (raw === 0 && zeroIsNodata && cfg && !cfg.isSnodasRaw) continue;
         var scaled;
         if (isConv) {
           scaled = raw;
@@ -3072,7 +3082,7 @@ map.on('pointermove', function(e) {
         tooltipText = gName;
       }
     } else if (layer === hhpLayer) {
-      const name = feature.get('name');
+      const name = feature.get('name') || ('HUC10 ' + feature.get('huc10'));
       const v = feature.get('pctile');
       if (feature.get('fit_status') === 'fit_failed') tooltipText = name + ': No reliable climatology fit';
       else if (v <= 0) tooltipText = name + ': Daily 30-yr Minimum';
@@ -3210,7 +3220,7 @@ function queryRasterAt(coord) {
       });
       const popupContent = popupEl.querySelector('.ol-popup-content');
       if (hit) {
-        const name = hit.get('name') || 'Unknown Basin';
+        const name = hit.get('name') || ('HUC10 ' + hit.get('huc10'));
         const failed = hit.get('fit_status') === 'fit_failed';
         const v = hit.get('pctile');
         const hex = failed ? HHP_NO_FIT_COLOR : streamflowScale(v).hex();
@@ -3523,10 +3533,11 @@ map.on("click", function(e) {
   var zonalType = '';
   var pluginHit = false;
   var ghcnHit = null;
-  var snotelHit = null;
+  var snotelHit = null, usgsHit = null;
   map.forEachFeatureAtPixel(e.pixel, function(feature, layer) {
-    if (zonalHit || pluginHit || ghcnHit || snotelHit) return;
+    if (zonalHit || pluginHit || ghcnHit || snotelHit || usgsHit) return;
     if (layer === snotelLayer) { snotelHit = feature; return; }
+    if (layer === usgsStreamLayer) { usgsHit = feature; return; }
     if (layer === countyAvgLayer) { zonalHit = feature; zonalType = 'County'; }
     else if (layer === stateAvgLayer) { zonalHit = feature; zonalType = 'State'; }
     else if (layer === tribalAvgLayer) { zonalHit = feature; zonalType = 'Tribal Nation'; }
@@ -3540,6 +3551,9 @@ map.on("click", function(e) {
 
   // SNOTEL station: open its seasonal SWE plot
   if (snotelHit) { showSnotelPanel(snotelHit); return; }
+
+  // USGS gauge: open its flow plot
+  if (usgsHit) { showUsgsPanel(usgsHit); return; }
 
   // GHCN station click popup
   if (ghcnHit) {
@@ -3656,7 +3670,7 @@ document.getElementById("interpolate-chk").addEventListener("change", function()
   const tipContent = {
     'data-layer': 'Select a drought metric or climate variable to display on the map. Each layer represents a different way of characterizing drought or climate conditions. Descriptions for each variable appear below the dropdown when selected.',
     'timescale': 'The time window over which the selected variable is calculated. Shorter timescales (15&ndash;30 days) capture recent conditions, while longer timescales (90&ndash;365 days) reveal persistent trends. Water Year (WY) runs October 1 through September 30; Year to Date (YTD) runs January 1 through today.',
-    'ref-period': '<strong>Rolling 30-Year</strong> compares current conditions to the most recent 30 years of data. This window updates annually and better reflects recent climate patterns.<br><br><strong>1991&ndash;2020 Climate Normal</strong> uses the WMO standard fixed reference period. It is the official baseline for international climate monitoring and is well-suited for cross-comparison with NOAA, NCEI, WMO, and other published climatologies that share the same window.<br><br><strong>Full Period</strong> uses all available data (1979&ndash;present), providing the largest possible sample size but one that may be less representative of current conditions due to long-term trends.<br><br>The rolling 30-year period is recommended for drought assessment that seeks to best represent contemporary climate conditions and present-day risk. All three are valid depending on your use case.',
+    'ref-period': '<strong>Rolling 30-Year</strong> compares current conditions to the 30 most recent complete years; the current year is not part of its own reference. This window updates annually and better reflects recent climate patterns.<br><br><strong>1991&ndash;2020 Climate Normal</strong> uses the WMO standard fixed reference period. It is the official baseline for international climate monitoring and is well-suited for cross-comparison with NOAA, NCEI, WMO, and other published climatologies that share the same window.<br><br><strong>Period of Record</strong> uses the longest record available through last year, which varies by dataset and station network, providing the largest possible sample size but one that may be less representative of current conditions due to long-term trends.<br><br>The rolling 30-year period is recommended for drought assessment that seeks to best represent contemporary climate conditions and present-day risk. All three are valid depending on your use case.<br><br>In every option the current year is left out of its own reference, so today&rsquo;s value is compared only against earlier years. This changed on December 10, 2026; rolling and period-of-record values read slightly more extreme than before.',
     'zoom': 'Quickly zoom the map to a specific state or back to the full CONUS view. Select a state from the dropdown to center and zoom to its bounds.',
     'station': 'Load station observations onto the map. <strong>USGS</strong> shows streamflow percentiles at gaging sites. <strong>GHCNd</strong> shows drought index values (SPI, SPEI, EDDI) and precipitation statistics at ~5,000 weather stations, colored to match the active map layer.',
     'basemap': 'Choose a background map style and color theme. Basemap controls the underlying map tiles; theme controls the overall look of the dashboard interface.',
@@ -3943,20 +3957,72 @@ function hideVhi() {
 /* ════════════════════════════════════════════════════════════════
    USGS STREAMFLOW OVERLAY
    ════════════════════════════════════════════════════════════════ */
-async function loadUsgsStreamflow() {
-  const resp = await fetch("https://data.climate.umt.edu/share/operational-usgs/usgs_current_percentiles.geojson");
+// Data: MCO's processed USGS archive on S3 (mco-usgs). The nightly manifest is
+// written last and gives the data date (used as a cache key, since the latest/
+// files are replaced in place) and which reference periods have plots.
+const USGS_BASE = "https://mco-usgs.s3.us-west-2.amazonaws.com/";
+const USGS_DEFAULT_ROLE = "rolling-30";
+const USGS_DEFAULT_GEOJSON = "daily/latest/usgs_current_percentiles.geojson";
+const USGS_FLAVOR = "empirical";
+// Reference periods ("roles") use the same ids as the dashboard's Reference
+// Period selector. manifest.geojson lists the roles that have a map file and
+// manifest.plots the roles that have plots; anything missing falls back to
+// the default role, and the tooltip / plot caption say which period is shown.
+let usgsManifest = null;
+let usgsRole = null;                 // role currently on the map
+const usgsRoleFeatures = {};         // role -> ol.Feature[] (cache)
+const usgsPeriodLabels = {};         // role -> "1996–2025" (from provenance)
+const usgsStyleCache = {};
+function usgsPtileText(v) {
+  if (typeof v !== "number") return "No percentile (short record or no current reading)";
+  const p = Math.round(v);
+  const sfx = (p%100>=11&&p%100<=13)?'th':(p%10===1)?'st':(p%10===2)?'nd':(p%10===3)?'rd':'th';
+  return p + sfx + " percentile";
+}
+function usgsGeojsonKey(role) {
+  const g = usgsManifest && usgsManifest.geojson;
+  if (g && g[role]) return g[role];
+  return role === USGS_DEFAULT_ROLE ? USGS_DEFAULT_GEOJSON : null;
+}
+// The role the map can actually show for a requested reference period.
+function usgsResolveRole(period) {
+  return usgsGeojsonKey(period) ? period : USGS_DEFAULT_ROLE;
+}
+function usgsRoleLabel(role) {
+  // "full" is each gauge's own period of record, so the network-wide span would mislead.
+  if (role === "full") return "full period of record";
+  if (usgsPeriodLabels[role]) return usgsPeriodLabels[role];
+  return role === "fixed-1991-2020" ? "1991–2020" : "latest 30 years";
+}
+function _usgsLoadPeriodLabel(role) {
+  const normKey = usgsManifest && usgsManifest.normals && usgsManifest.normals[role];
+  if (!normKey || usgsPeriodLabels[role]) return;
+  fetch(USGS_BASE + normKey + "/provenance_" + normKey.split("/").pop() + ".json")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (pv) {
+      if (pv && pv.reference_years) usgsPeriodLabels[role] = pv.reference_years[0] + "–" + pv.reference_years[1];
+    }).catch(function () {});
+}
+async function _usgsFetchRole(role) {
+  if (usgsRoleFeatures[role]) return usgsRoleFeatures[role];
+  const date = (usgsManifest && usgsManifest.date) || "";
+  const resp = await fetch(USGS_BASE + usgsGeojsonKey(role) + (date ? "?d=" + date : ""));
+  if (!resp.ok) throw new Error("USGS percentiles HTTP " + resp.status);
   const data = await resp.json();
+  _usgsLoadPeriodLabel(role);
   // Store tooltip info on each feature's properties
   data.features.forEach(function(f) {
     const p = f.properties || {};
-    const raw = p.value;
-    const pct = typeof raw === "number" ? Math.round(raw) + "%" : "";
-    f.properties._tooltip = (p.STANAME || "USGS gage") + (p.STAID ? " (" + p.STAID + ")" : "") + ": " + pct;
+    const id = String(p.STAID || "").replace(/^USGS-/, "");
+    f.properties._usgsSite = p.STAID || "";
+    f.properties._usgsId = id;
+    f.properties._usgsRole = role;
+    f.properties._tooltip = (p.STANAME || "USGS gage") + (id ? " (" + id + ")" : "") + ": " +
+      (typeof p.value === "number" ? Math.round(p.value) + "%" : "no percentile");
   });
+  const feats = new ol.format.GeoJSON().readFeatures(data, { featureProjection: 'EPSG:3857' });
   // Pre-compute USGS styles by fillColor
-  var usgsFeatures = new ol.format.GeoJSON().readFeatures(data, { featureProjection: 'EPSG:3857' });
-  var usgsStyleCache = {};
-  usgsFeatures.forEach(function(f) {
+  feats.forEach(function(f) {
     var c = f.get('fillColor') || '#000';
     if (!usgsStyleCache[c]) {
       usgsStyleCache[c] = new ol.style.Style({
@@ -3968,8 +4034,40 @@ async function loadUsgsStreamflow() {
       });
     }
   });
+  usgsRoleFeatures[role] = feats;
+  return feats;
+}
+// Streamflow legend subtitle: name the gauges' reference period while they are shown.
+function updateSfLegendPeriod() {
+  const el = document.getElementById("sf-leg-period");
+  if (!el) return;
+  const on = usgsStreamLayer && map.getLayers().getArray().includes(usgsStreamLayer);
+  el.textContent = (on && usgsRole) ? "USGS gauges: " + getPeriodLabel(usgsRole) : "Rolling 30-yr Climatology";
+}
+// Put the gauges for the given reference period on the map (no-op if already shown).
+let _usgsRoleSeq = 0;
+async function setUsgsPeriod(period) {
+  if (!usgsStreamLayer) return;
+  const role = usgsResolveRole(period);
+  if (role === usgsRole) return;
+  const seq = ++_usgsRoleSeq;
+  let feats;
+  try { feats = await _usgsFetchRole(role); }
+  catch (e) { console.error("USGS gauge load failed for " + role + ":", e); return; }
+  if (seq !== _usgsRoleSeq) return;   // a newer selection won
+  const src = usgsStreamLayer.getSource();
+  src.clear(true);
+  src.addFeatures(feats);
+  usgsRole = role;
+  updateSfLegendPeriod();
+}
+async function loadUsgsStreamflow() {
+  try {
+    const mr = await fetch(USGS_BASE + "daily/latest/manifest.json");
+    if (mr.ok) usgsManifest = await mr.json();
+  } catch (e) { console.warn("USGS manifest unavailable:", e); }
   usgsStreamLayer = new ol.layer.Vector({
-    source: new ol.source.Vector({ features: usgsFeatures }),
+    source: new ol.source.Vector(),
     style: function(feature) {
       return usgsStyleCache[feature.get('fillColor') || '#000'] || null;
     },
@@ -3977,8 +4075,56 @@ async function loadUsgsStreamflow() {
     updateWhileInteracting: true,
     zIndex: 12
   });
-
+  const role = usgsResolveRole(activePeriod);
+  usgsStreamLayer.getSource().addFeatures(await _usgsFetchRole(role));
+  usgsRole = role;
   usgsStreamLoaded = true;
+}
+
+// Gauge click: this year's flow against the reference-period bands, in the shared side panel.
+function showUsgsPanel(feature) {
+  const site = feature.get('_usgsSite'), id = feature.get('_usgsId');
+  const nm = feature.get('STANAME') || 'USGS gage';
+  document.getElementById("flow-panel-title").textContent = nm;
+  document.getElementById("flow-panel-sub").textContent =
+    'USGS ' + id + ' · ' + usgsPtileText(feature.get('value'));
+  const content = document.getElementById("flow-panel-content");
+  content.innerHTML = "";
+  const note = document.createElement("div");
+  note.style.cssText = "font-size:0.72rem;color:var(--text-muted);padding:6px 4px 2px;line-height:1.5;";
+  const man = usgsManifest || {};
+  const role = feature.get('_usgsRole') || USGS_DEFAULT_ROLE;
+  // Plots may exist for fewer reference periods than the map; say which one is drawn.
+  const plotRole = (man.plots && man.plots[role]) ? role : USGS_DEFAULT_ROLE;
+  const info = { date: man.date || "", plotDir: (man.plots && man.plots[plotRole]) || null };
+  note.textContent = 'Percentile: ' + usgsRoleLabel(role) + (role === 'full' ? ' · ' : ' reference period · ') +
+    (plotRole !== role ? 'plot bands: ' + usgsRoleLabel(plotRole) + ' · ' : '') +
+    (info.date ? 'daily data through ' + formatDate(info.date) + ' · ' : '') + 'provisional data';
+  const link = document.createElement("a");
+  link.href = "https://waterdata.usgs.gov/monitoring-location/" + encodeURIComponent(site) + "/";
+  link.target = "_blank"; link.rel = "noopener";
+  link.textContent = "USGS station page";
+  link.style.cssText = "margin-left:6px;color:inherit;text-decoration:underline;";
+  if (info.plotDir && site) {
+    const img = document.createElement("img");
+    img.alt = "Streamflow this year against historical percentile bands for " + nm;
+    img.onerror = function() { img.remove(); note.insertBefore(document.createTextNode('No plot is available for this gauge today. '), note.firstChild); };
+    img.src = USGS_BASE + info.plotDir + '/' + USGS_FLAVOR + '/' + site + '_flow_' + plotRole + '_' + USGS_FLAVOR + '.png' +
+      (info.date ? '?d=' + info.date : '');
+    content.appendChild(img);
+  } else {
+    note.insertBefore(document.createTextNode("Plots are not published right now. "), note.firstChild);
+  }
+  note.appendChild(link);
+  content.appendChild(note);
+  const panel = document.getElementById("flow-panel");
+  if (panel._dragged) {
+    const r = panel.getBoundingClientRect();
+    if (r.right < 0 || r.left > window.innerWidth || r.bottom < 0 || r.top > window.innerHeight) {
+      panel.style.left = ""; panel.style.top = "60px"; panel.style.right = "10px"; panel._dragged = false;
+    }
+  }
+  panel.classList.add("visible");
 }
 
 /* ── USGS gauge button ───────────────────────────────────────── */
@@ -3987,6 +4133,7 @@ document.getElementById("usgs-btn").addEventListener("click", async function () 
 
   if (isOn) {
     map.removeLayer(usgsStreamLayer);
+    updateSfLegendPeriod();
     this.classList.remove("is-on");
     const sfOn = document.getElementById("var-select").value === "hhp";
     if (!sfOn) document.getElementById("sf-legend").style.display = "none";
@@ -3996,9 +4143,13 @@ document.getElementById("usgs-btn").addEventListener("click", async function () 
 
   if (!usgsStreamLoaded) {
     showSpinner();
-    try { await loadUsgsStreamflow(); } finally { hideSpinner(); }
+    try { await loadUsgsStreamflow(); }
+    catch (e) { console.error('USGS gauge load failed:', e); return; }
+    finally { hideSpinner(); }
   }
   map.addLayer(usgsStreamLayer);
+  updateSfLegendPeriod();
+  setUsgsPeriod(activePeriod);
   this.classList.add("is-on");
   showLegendEl(document.getElementById("sf-legend"));
   stackRightLegends();
@@ -4009,12 +4160,13 @@ document.getElementById("usgs-btn").addEventListener("click", async function () 
    Data: MCO's processed NRCS SNOTEL archive — see
    github.com/mt-climate-office/mco-snotel (CONSUMERS.md). The "snodas"
    role shares its reference years with the SNODAS normals and is the
-   only one plotted daily; "fitted" matches the SNODAS standardized layer.
+   only one plotted daily. The "empirical" flavor ranks against the observed
+   history directly ("fitted" and "smoothed" are also published).
    ════════════════════════════════════════════════════════════════ */
 const SNOTEL_BASE   = "https://data2.climate.umt.edu/snotel/";
 const SNOTEL_ROLE   = "snodas";
-const SNOTEL_FLAVOR = "fitted";
-const SNOTEL_FLAVOR_LABEL = "Fitted History";
+const SNOTEL_FLAVOR = "empirical";
+const SNOTEL_FLAVOR_LABEL = "Empirical History";
 // Percentile classes + colours as published for the plots, so a marker
 // matches the band its observed line sits in.
 const SNOTEL_BREAKS = [2, 5, 10, 20, 30, 70, 80, 90, 95, 98];
@@ -4424,7 +4576,7 @@ function updateGhcndLegend() {
   // Timescale + reference period, formatted exactly like the gridded raster legend.
   var shortPeriod = activePeriod === 'rolling-30' ? 'Rolling-30'
     : activePeriod === 'fixed-1991-2020' ? '1991–2020'
-    : activePeriod === 'full' ? 'Full' : '';
+    : activePeriod === 'full' ? 'POR' : '';
   var tsInline = '· ' + activeTS + (shortPeriod ? ' · ' + shortPeriod : '');
   var periodLabel = getPeriodLabel(activePeriod);
   var div = document.createElement('div');
@@ -5110,7 +5262,7 @@ function buildLegend(varKey, ts, period, legendRows) {
   // Compact ramp-bar summary (always visible) + full detail (hidden).
   const shortPeriod = period === 'rolling-30' ? 'Rolling-30'
     : period === 'fixed-1991-2020' ? '1991\u20132020'
-    : period === 'full' ? 'Full' : '';
+    : period === 'full' ? 'POR' : '';
   let tsInline;
   if (cfg.isSnodas) tsInline = '';
   else if (cfg.isHhpSm) tsInline = '\u00b7 ' + smDepthLabel(activeSmDepth);
@@ -5621,6 +5773,8 @@ async function prefetch(varKey, ts, period) {
    LOAD LAYER  (creates OpenLayers GeoTIFF layer via renderLayer)
    ════════════════════════════════════════════════════════════════ */
 async function loadLayer(varKey, ts, period) {
+  // Keep the USGS gauge overlay on the selected reference period.
+  if (usgsStreamLayer) setUsgsPeriod(activePeriod);
   const cfg = VAR_CONFIG[varKey];
   if (cfg.noRaster) return;
 
@@ -8337,7 +8491,7 @@ document.querySelectorAll('#export-dropdown button, #resources-dropdown a, #reso
 function showFlowPanel(f) {
   const props = f.properties;
   const huc10 = props.huc10;
-  const name = props.name;
+  const name = props.name || ('HUC10 ' + huc10);
   const v = props.pctile;
   let pctLabel;
   if (props.fit_status === 'fit_failed') pctLabel = "No reliable climatology fit";

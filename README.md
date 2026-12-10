@@ -10,7 +10,7 @@ An interactive web dashboard for visualizing drought conditions and water availa
 - **Cloud Optimized GeoTIFF (COG) rendering** — raster data loaded via HTTP Range requests, no server-side tile generation needed
 - **15 drought and climate variables** including SPI, SPEI, EDDI, SVPDI, precipitation, VPD, temperature, and streamflow
 - **Multiple timescales**: 15-day through 730-day, Water Year, and Year-to-Date
-- **Two reference periods**: Rolling 30-year baseline and full period of record (1979–present)
+- **Three reference periods**: rolling 30-year baseline (the 30 complete years before the current year), the fixed 1991–2020 climate normal, and the full period of record (the longest available, through the year before the current year). The current year is never part of its own reference period.
 - **Convergence of Evidence tool** — composite multiple drought indices (any combination of SPI, SPEI, EDDI, SVPDI at different timescales) using median or mean, computed on the fly per pixel
 - **Point query** — click anywhere to inspect exact raster values; convergence mode shows all individual index values plus the composite
 - **Interpolation toggle** — switch between nearest-neighbor (crisp grid cells) and bilinear (smooth) rendering
