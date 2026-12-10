@@ -3754,6 +3754,12 @@ async function loadHhpStreamflow() {
   // HHP click handler for flow panel
   map.on('click', function(e) {
     if (activeVar !== 'hhp' || !hhpLayer) return;
+    // A station marker on top of the basin (USGS gauge, SNOTEL) owns the click;
+    // its own panel opens from the main click handler.
+    var markerHit = map.forEachFeatureAtPixel(e.pixel, function(feature, layer) {
+      return (layer === usgsStreamLayer || layer === snotelLayer) ? true : undefined;
+    });
+    if (markerHit) return;
     map.forEachFeatureAtPixel(e.pixel, function(feature, layer) {
       if (layer === hhpLayer) {
         const props = feature.getProperties();
