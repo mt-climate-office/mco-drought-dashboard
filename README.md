@@ -14,8 +14,11 @@ An interactive web dashboard for visualizing drought conditions and water availa
 - **Convergence of Evidence tool** — composite multiple drought indices (any combination of SPI, SPEI, EDDI, SVPDI at different timescales) using median or mean, computed on the fly per pixel
 - **Point query** — click anywhere to inspect exact raster values; convergence mode shows all individual index values plus the composite
 - **Drought profile** — for indices and percentiles, the point query popup charts all 11 timescales at that location; choose a bar to map it
+- **Last 30 days** — the point query popup also plots the layer's daily values at that location, read from the dated archive; choose a day to map it. Not offered for accumulated precipitation
 - **Area rankings** — set any boundary overlay to Median to rank its areas from driest to wettest, zoom to one, or download a CSV
-- **Share links** — capture the layer, timescale, reference period, overlays, and map position
+- **Past maps** — a date picker with day-by-day stepping. Available dates are read from the bucket listings (`ARCHIVES` in `docs/index.html`), so new days and longer archives appear without code changes; layers and stations without a map for the date are greyed out
+- **Snow by elevation** — with the SNODAS layer on, click the map for that watershed's SWE-by-elevation or seasonal plot (HUC2–HUC8)
+- **Share links** — capture the layer, timescale, reference period, map date, overlays, and map position
 - **Interpolation toggle** — switch between nearest-neighbor (crisp grid cells) and bilinear (smooth) rendering
 - **Overlays**: state and county boundaries, tribal nations, fire Predictive Service Areas (NIFC), watersheds, U.S. Drought Monitor (weekly), USGS stream gauges, HHP streamflow basins
 - **Basemap options**: CartoDB Light, Dark, and Voyager; Esri Satellite and NatGeo Topo

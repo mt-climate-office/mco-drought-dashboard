@@ -1031,6 +1031,9 @@
       pointer-events: auto;
     }
 
+    /* Above the map buttons and first-visit hints, which could cover the close button */
+    .ol-overlay-container:has(> .query-popup) { z-index: 105; }
+
     .query-popup .ol-popup-closer {
       color: var(--text-muted);
       text-decoration: none;
@@ -2427,10 +2430,8 @@
 
     /* GHCNd stations aren't part of convergence — the button is locked while a
        convergence composite is active. */
-    #ghcn-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+    #ghcn-btn:disabled { cursor: not-allowed; }
+    #ghcn-btn:disabled > span:first-child { opacity: 0.45; }
     #ghcn-btn:disabled:hover { background: var(--bg-elevated); }
 
     /* ================================================================
@@ -2732,7 +2733,85 @@
     .profile-plot i { position: absolute; left: 4px; right: 4px; box-shadow: 0 0 0 1px var(--text-dim); }
     .profile-ts { font-size: 0.66rem; }
     .profile-note { font-size: 0.68rem; color: var(--text-muted); margin-top: 5px; line-height: 1.35; }
+    .profile a { color: var(--accent-light); }
+    .trend { min-height: 142px; }
+    .trend-plot { border-radius: var(--radius-sm); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .trend-plot:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 1px; }
+    .trend-plot svg { display: block; overflow: visible; }
+    .trend-plot text { font: 10.5px var(--font-display); fill: var(--text-muted); }
+    .trend-plot path { fill: none; stroke: var(--text-muted); stroke-width: 1.5; }
+    .trend-plot circle { stroke: var(--text-dim); stroke-width: 1; }
+    .trend-plot circle.on { r: 5px; stroke: var(--text-primary); stroke-width: 2; }
+    .trend-mid { stroke: var(--text-dim); }
+    .trend-change { stroke: var(--text-muted); stroke-dasharray: 3 3; }
+    .trend-cursor { stroke: var(--accent-light); visibility: hidden; }
+    .trend-cursor.show { visibility: visible; }
+    .trend-read { margin-top: 3px; font-size: 0.72rem; line-height: 1.35; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .trend-go:disabled { color: var(--text-muted); background: none; border-color: transparent; cursor: default; }
+    /* Short windows: scroll inside the popup instead of running off the map */
+    .query-popup .ol-popup-content { max-height: calc(100vh - var(--navbar-h) - 74px); overflow-y: auto; }
+    body:has(#date-chip:not([hidden])) .query-popup .ol-popup-content { max-height: calc(100vh - var(--navbar-h) - 114px); }
     .profile-more { margin-top: 8px; padding: 7px 12px; font: 500 0.75rem var(--font-display); color: var(--accent-light); background: var(--accent-active); border: 1px solid var(--accent-active-border); border-radius: var(--radius-sm); cursor: pointer; }
+
+    /* ================================================================
+       Map date
+       ================================================================ */
+    #date-controls { margin-top: 12px; }
+    #date-controls[hidden], #date-chip[hidden], #date-latest[hidden], #date-chip [hidden] { display: none; }
+    #date-row { display: flex; gap: 5px; }
+    #date-input { flex: 1; min-width: 0; padding: 5px 8px; font: 0.8rem var(--font-display); color: var(--text-primary); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); color-scheme: dark; }
+    [data-theme="light"] #date-input { color-scheme: light; }
+    .date-step { flex-shrink: 0; width: 30px; min-height: 30px; padding: 0 0 2px; font-size: 1.2rem; line-height: 1; color: var(--text-primary); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+    .date-step:hover:not(:disabled) { background: var(--accent-hover); }
+    .date-step:disabled { opacity: 0.4; cursor: default; }
+    #date-latest { flex-shrink: 0; padding: 5px 9px; font: 500 0.75rem var(--font-display); color: var(--accent-light); background: var(--accent-active); border: 1px solid var(--accent-active-border); border-radius: var(--radius-sm); cursor: pointer; }
+    #date-note { margin-top: 5px; font-size: 0.7rem; line-height: 1.4; color: var(--text-muted); }
+    #date-note a { color: var(--accent-light); }
+    #data-valid-date { display: flex; align-items: center; margin-top: 8px; padding: 6px 10px; font: 0.75rem var(--font-display); color: var(--text-secondary); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+
+    /* On the map while a past date is showing */
+    #date-chip { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 110; display: flex; align-items: center; gap: 6px; padding: 5px; font-family: var(--font-display); color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border); border-top: 3px solid var(--accent-light); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+    #date-chip-text { min-width: 148px; padding: 0 4px; font-size: 0.86rem; font-weight: 600; text-align: center; white-space: nowrap; }
+    #chip-latest { padding: 7px 11px; font: 600 0.75rem var(--font-display); color: var(--text-on-accent); background: var(--accent); border: none; border-radius: var(--radius-sm); white-space: nowrap; cursor: pointer; }
+    #date-chip:not([hidden]) ~ #map-toasts { top: 64px; }
+    /* Plot and ranking panels open below the bar, so you can keep stepping through days */
+    @media (min-width: 1025px), (min-width: 641px) and (pointer: fine) {
+      body:has(#date-chip:not([hidden])) #flow-panel { top: 118px; max-height: calc(100vh - 128px); }
+      body:has(#date-chip:not([hidden])) #rank-panel { top: 118px; max-height: calc(100vh - 170px); }
+    }
+    .date-step:focus-visible, #date-latest:focus-visible, #chip-latest:focus-visible, #date-input:focus-visible, #date-note a:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+
+    /* Layers and stations with nothing for the date */
+    .cs-item.cs-off, .cs-item.cs-off:hover { cursor: not-allowed; background: none; }
+    .cs-item.cs-off .cs-item-label { opacity: 0.5; }
+    .cs-item.cs-off .cs-flag { display: none; }
+    .cs-from { flex-shrink: 0; max-width: 96px; font-size: 0.68rem; line-height: 1.25; text-align: right; color: var(--text-muted); }
+    #period-btn-fixed:disabled { opacity: 0.45; cursor: not-allowed; }
+    [data-latest-only]:disabled { cursor: not-allowed; }
+    [data-latest-only]:disabled > span:first-child { opacity: 0.5; }
+    .latest-only { font-size: 0.68rem; color: var(--text-muted); }
+    .latest-only::before { content: '· '; }
+
+    /* ================================================================
+       Watershed snow plots
+       ================================================================ */
+    .snow-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 8px; }
+    .snow-tools .depth-btn { padding: 7px 12px; white-space: nowrap; font-size: 0.74rem; }
+    .snow-tools .depth-btn:focus-visible { outline: 2px solid var(--accent-light); outline-offset: -2px; }
+    .snow-note { padding: 6px 4px 2px; font-size: 0.72rem; line-height: 1.5; color: var(--text-muted); }
+
+    @media (max-width: 640px), (pointer: coarse) and (max-width: 1024px) {
+      #date-input { font-size: 16px; min-height: 44px; }
+      .date-step { width: 44px; min-height: 44px; }
+      #date-latest { display: none; }   /* the bar on the map has it, and the date needs the room */
+      #date-chip { top: 46px; left: 8px; right: 54px; transform: none; gap: 4px; }
+      #date-chip .date-step { width: 40px; min-height: 40px; }
+      #date-chip-text { flex: 1; min-width: 0; font-size: 0.78rem; white-space: normal; }
+      #chip-latest { min-height: 40px; padding: 6px 9px; white-space: normal; max-width: 84px; line-height: 1.15; }
+      #date-chip:not([hidden]) ~ #map-toasts { top: 106px; }
+      #map:has(#date-chip:not([hidden])) #rank-btn { top: 106px; }
+      .snow-tools .depth-btn { min-height: 40px; }
+    }
 
     /* ================================================================
        Ranking of areas in Median mode

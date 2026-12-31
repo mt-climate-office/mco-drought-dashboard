@@ -50,7 +50,7 @@
   <!-- html2canvas loaded on demand when user exports -->
 
 
-  <link rel="stylesheet" href="styles.css?v=ui-polish-6">
+  <link rel="stylesheet" href="styles.css?v=trend-7">
 </head>
 <body>
 <a href="#sidebar" class="skip-link">Skip to map controls</a>
@@ -264,7 +264,17 @@
           <input id="opacity-slider" type="range" min="0" max="1" step="0.05" value="0.9" aria-label="Layer opacity">
           <span id="opacity-val">90%</span>
         </div>
-        <div id="data-valid-date" style="margin-top:10px;padding:6px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.75rem;color:var(--text-secondary);font-family:var(--font-display);display:flex;align-items:center;">
+        <div id="date-controls">
+          <div class="subsec-label">Map Date <span class="info-tip" tabindex="0" data-tip="map-date">&#9432;</span></div>
+          <div id="date-row">
+            <button type="button" class="date-step" id="date-prev" aria-label="Previous day" title="Previous day">&#8249;</button>
+            <input type="date" id="date-input" aria-label="Map date" aria-describedby="date-note">
+            <button type="button" class="date-step" id="date-next" aria-label="Next day" title="Next day">&#8250;</button>
+            <button type="button" id="date-latest" hidden>Latest</button>
+          </div>
+          <div id="date-note"></div>
+        </div>
+        <div id="data-valid-date">
           <span style="flex:1;">Data valid: <span id="data-valid-date-text" style="font-weight:600;color:var(--text-primary);">Loading...</span></span>
           <span class="info-tip" tabindex="0" data-tip="data-lag" style="font-size:0.7rem;flex-shrink:0;">&#9432;</span>
         </div>
@@ -303,13 +313,13 @@
       <div class="section-body sec-collapsed" id="sec-station">
         <div style="font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);margin-bottom:4px;">Meteorological Drought Metrics</div>
         <div id="ghcn-btn-row">
-          <button id="ghcn-btn" type="button">
+          <button id="ghcn-btn" type="button" data-latest-only>
             <span>GHCNd Station Data</span>
           </button>
         </div>
         <div style="font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);margin-top:10px;margin-bottom:4px;">Streamflow</div>
         <div id="usgs-btn-row">
-          <button id="usgs-btn" type="button">
+          <button id="usgs-btn" type="button" data-latest-only>
             <span>Current USGS Percentiles</span>
           </button>
         </div>
@@ -616,6 +626,13 @@
     <!-- On-map data attribution (sits to the right of the OL scale bar) -->
     <div id="map-attribution"></div>
     <button type="button" id="rank-btn" hidden></button>
+    <!-- Shown only while looking at a past map -->
+    <div id="date-chip" role="group" aria-label="Past map" hidden>
+      <button type="button" class="date-step" id="chip-prev" aria-label="Previous day" title="Previous day">&#8249;</button>
+      <span id="date-chip-text" aria-live="polite"></span>
+      <button type="button" class="date-step" id="chip-next" aria-label="Next day" title="Next day">&#8250;</button>
+      <button type="button" id="chip-latest">Back to latest</button>
+    </div>
     <!-- Transient notices (new regional data, location errors) -->
     <div id="map-toasts" role="status" aria-live="polite"></div>
   </div>
@@ -859,6 +876,104 @@ const _layerUrlCache = {};
 // date instead of "latest" if the pipeline output is ever bad again.
 const FORCE_ARCHIVE_DATE = null;
 
+/* ── Map date ─────────────────────────────────────────────────────
+   viewDate is null for the latest maps, or 'YYYY-MM-DD' for a past one.
+   Each source keeps its own archive, so what a date can show depends on the
+   layer. The dates come from the bucket listings, so new days, gaps, and
+   newly archived products need no change here. */
+let viewDate = null;
+// First day the archive uses today's gridMET layer names.
+const GRIDMET_FIRST = '2026-03-11';
+// These gridMET products joined the archive later than the rest.
+const GRIDMET_FIRST_FIXED = '2026-04-29';   // 1991-2020 reference period
+const GRIDMET_FIRST_SDDI  = '2026-09-21';
+// Through this data date, the rolling and full reference periods still counted
+// the map's own year (methods.html, revision history v1.3).
+const OLD_BASELINE_LAST = '2026-12-08';
+const HYPSO_FIRST = '2025-10-01';           // first watershed SWE plots
+
+function waterYear(iso) { return +iso.slice(0, 4) + (+iso.slice(5, 7) >= 10 ? 1 : 0); }
+// SNODAS and SNOTEL normals: WY2004 through the year before the map's water year.
+function snowPeriod(iso) { return 'wy2004-' + (waterYear(iso) - 1); }
+function todayIso() { return new Date().toISOString().slice(0, 10); }
+
+const ARCHIVES = {
+  gridmet: { prefixes: () => ['gridmet/|derived/conus_drought_web/'], first: GRIDMET_FIRST, dates: [] },
+  snodas:  { prefixes: () => {
+    const out = [];
+    for (let wy = 2025; wy <= waterYear(todayIso()); wy++) out.push('snodas/|gridded/daily/percentiles/wy2004-' + (wy - 1) + '/');
+    return out;
+  }, dates: [] },
+  flow:    { prefixes: () => ['hhp/|streamflow/operational/huc10/huc10-current-percentiles_'], dates: [] },
+  smi:     { prefixes: () => ['hhp/|soil-moisture/operational/shallow/smi/smi_'], dates: [] }
+};
+async function listArchiveDates(spec) {
+  const [bucket, prefix] = spec.split('|');
+  const found = [];
+  let token = '';
+  do {
+    const r = await fetch(DATA_HOST + '/' + bucket + '?list-type=2&delimiter=/&prefix=' + encodeURIComponent(prefix) +
+      (token ? '&continuation-token=' + encodeURIComponent(token) : ''), { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const xml = await r.text();
+    for (const m of xml.matchAll(/(\d{4}-\d{2}-\d{2})(?:\/<\/Prefix>|\.(?:json|tif)<\/Key>)/g)) found.push(m[1]);
+    token = (/<NextContinuationToken>([^<]+)</.exec(xml) || [])[1] || '';
+  } while (token);
+  return found;
+}
+let _archivesReady = null;
+// Fills in every archive's dates. One that can't be listed just offers no past maps.
+function loadArchives() {
+  if (!_archivesReady) {
+    _archivesReady = Promise.all(Object.keys(ARCHIVES).map(async key => {
+      const a = ARCHIVES[key];
+      try {
+        const lists = await Promise.all(a.prefixes().map(listArchiveDates));
+        a.dates = [...new Set(lists.flat())].filter(d => !a.first || d >= a.first).sort();
+      } catch (e) {
+        console.warn('Archive dates unavailable for ' + key + ':', e);
+        _archivesReady = null;   // try again next time
+      }
+    }));
+  }
+  return _archivesReady;
+}
+function archiveKey(varKey) {
+  const cfg = VAR_CONFIG[varKey];
+  if (varKey === 'hhp') return 'flow';
+  if (!cfg || cfg.noRaster || cfg.isSnodasRaw) return null;
+  return cfg.isHhpSm ? 'smi' : cfg.isSnodas ? 'snodas' : 'gridmet';
+}
+// The archive day to use for a date: that day, or the closest earlier one.
+function archiveDay(key, date) {
+  const dates = ARCHIVES[key].dates;
+  for (let i = dates.length - 1; i >= 0; i--) if (dates[i] <= date) return dates[i];
+  return null;
+}
+// First past date a layer can show, or null if it keeps no archive.
+function firstDateOf(varKey, period) {
+  const key = archiveKey(varKey), dates = key ? ARCHIVES[key].dates : [];
+  if (!dates.length) return null;
+  let first = dates[0];
+  if (VAR_CONFIG[varKey].isCdd && GRIDMET_FIRST_SDDI > first) first = GRIDMET_FIRST_SDDI;
+  if (key === 'gridmet' && period === 'fixed-1991-2020' && GRIDMET_FIRST_FIXED > first) first = GRIDMET_FIRST_FIXED;
+  return first;
+}
+function canShowOn(varKey, period, date) {
+  if (varKey === 'vhi') return true;   // has its own week picker, back to 2018
+  const first = firstDateOf(varKey, period);
+  return !!first && date >= first;
+}
+function snodasSweUrl(raw) {
+  if (raw) return SNODAS_SWE_URL;
+  if (!viewDate) return SNODAS_SWE_STD_URL;
+  return snodasSweDayUrl(archiveDay('snodas', viewDate));
+}
+function snodasSweDayUrl(d) {
+  const p = snowPeriod(d);
+  return DATA_HOST + '/snodas/gridded/daily/percentiles/' + p + '/' + d + '/' + p + '_smoothed_' + d + '_swe_standardized.tif';
+}
+
 // The gridMET COG server (data2) sends no Cache-Control, so browsers heuristically
 // cache the COGs and serve a stale file (and its embedded "Data Valid" date) for a
 // while after the pipeline updates. Until the server sends no-cache/no-store, append
@@ -873,6 +988,7 @@ function withBust(url) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + CACH
 // dated archive backward on miss, honor FORCE_ARCHIVE_DATE. Callers only
 // differ in how they build fileBase.
 async function _resolveFileBaseUrl(fileBase) {
+  if (viewDate) return _resolveArchiveUrl(fileBase, viewDate);
   if (_layerUrlCache[fileBase] !== undefined) return _layerUrlCache[fileBase];
 
   if (FORCE_ARCHIVE_DATE) {
@@ -905,6 +1021,21 @@ async function _resolveFileBaseUrl(fileBase) {
   // Exhausted — return the latest URL so the existing error path fires once.
   _layerUrlCache[fileBase] = latestUrl;
   return latestUrl;
+}
+// Past map. A few days are missing some products; those use the day before,
+// and the page says which day it is showing.
+async function _resolveArchiveUrl(fileBase, date) {
+  const key = date + '|' + fileBase;
+  if (_layerUrlCache[key]) return _layerUrlCache[key];
+  const dates = ARCHIVES.gridmet.dates;
+  const at = dates.indexOf(archiveDay('gridmet', date));
+  for (let i = at; i >= 0 && i > at - 4; i--) {
+    const url = `${ARCHIVE_BASE_URL}/${dates[i]}/${fileBase}_${dates[i]}.tif`;
+    const r = await fetch(url, { method: 'HEAD' });
+    if (r.ok) return (_layerUrlCache[key] = url);
+    if (r.status !== 404 && r.status !== 403) throw new Error('HTTP ' + r.status + ': ' + url);
+  }
+  throw new Error('No archived ' + fileBase + ' near ' + date);
 }
 async function resolveLayerUrl(prefix, ts, period) {
   return _resolveFileBaseUrl(prefix + ts + '_' + period);
@@ -969,6 +1100,7 @@ function _hhpManifestUrl(key) {
 // two previous nightly folders (covers a failed plot upload or a missing manifest).
 function hhpPlotUrls(huc10) {
   const tail = "/huc4=" + huc10.slice(0, 4) + "/huc10-" + huc10 + ".png";
+  if (viewDate) return [HHP_PLOT_ROOT + "/" + archiveDay('flow', viewDate) + tail];
   const urls = [];
   const m = hhpManifest;
   if (m && m.plots && m.plot_pattern) {
@@ -1068,9 +1200,14 @@ function cddThresholdLabel(v) {
 function validCddThreshold(v) {
   return CDD_THRESHOLDS.some(function(o) { return o.value === v; }) ? v : null;
 }
+function hhpSmDayUrl(depth, d) {
+  return HHP_S3_BASE + '/soil-moisture/operational/' + depth + '/smi/smi_' + d + '.tif';
+}
+function hhpSmPastUrl(depth) { return hhpSmDayUrl(depth, archiveDay('smi', viewDate)); }
 function hhpSmUrl() {
   // Active depth + active timescale → COG URL (falls back to default timescale).
   var d = HHP_SM_DEPTHS.find(function(o) { return o.value === activeSmDepth; }) || HHP_SM_DEPTHS[0];
+  if (viewDate) return hhpSmPastUrl(d.value);
   return d.urls[activeSmTS] || d.urls[HHP_SM_DEFAULT_TS];
 }
 
@@ -1089,11 +1226,14 @@ function hhpPercentile(empirical, stagge, q) {
 // stagge_percentile, ssi, q_mm_d, gate_dry_prob_median, fit_status, plus a
 // derived `pctile` (0-1) chosen per hhpPercentile().
 async function fetchHhpFeatureCollection() {
+  const day = viewDate && archiveDay('flow', viewDate);
   const man = await loadHhpManifest();
   const [topoResp, recResp] = await Promise.all([
     fetch(_hhpManifestUrl(man && man.files && man.files.basemap_topojson) || HHP_BASEMAP_URL),
-    fetch(_hhpManifestUrl(man && man.files && man.files.json) || HHP_PERCENTILES_URL)
+    fetch(day ? HHP_S3_BASE + "/streamflow/operational/huc10/huc10-current-percentiles_" + day + ".json"
+              : _hhpManifestUrl(man && man.files && man.files.json) || HHP_PERCENTILES_URL)
   ]);
+  if (!recResp.ok) throw new Error("HHP percentiles HTTP " + recResp.status);
   const [topo, recs] = await Promise.all([topoResp.json(), recResp.json()]);
   const records = recs.records || {};
   const objName = Object.keys(topo.objects)[0];
@@ -1111,7 +1251,7 @@ async function fetchHhpFeatureCollection() {
     f.properties = Object.assign({}, f.properties, rec, { pctile: pctile });
     features.push(f);
   }
-  return { type: "FeatureCollection", features: features };
+  return { type: "FeatureCollection", features: features, date: day || (man && man.date) || null };
 }
 
 let hhpLayer = null, hhpLoaded = false;
@@ -1895,16 +2035,20 @@ function setCddThresholdVisible(show) {
 const _currentYear = new Date().getFullYear();
 // Rolling 30-year window = the 30 complete years before the current one; the
 // current year is not part of its own reference distribution.
-const _rolling30End = _currentYear - 1;
-const _rolling30Start = _currentYear - 30;
+// A past map keeps the window it was made with.
+function rolling30() {
+  const y = viewDate ? +viewDate.slice(0, 4) : _currentYear;
+  const own = viewDate && viewDate <= OLD_BASELINE_LAST ? 1 : 0;
+  return { start: y - 30 + own, end: y - 1 + own, own: !!own };
+}
 function getPeriodLabel(period) {
   if (!period) return '';
-  if (period === "rolling-30")      return `Rolling 30-Year (${_rolling30Start}\u2013${_rolling30End})`;
+  if (period === "rolling-30")      return `Rolling 30-Year (${rolling30().start}\u2013${rolling30().end})`;
   if (period === "fixed-1991-2020") return `1991\u20132020 Climate Normal`;
   return `Period of Record (longest available)`;
 }
 function getPeriodShortLabel(period) {
-  if (period === "rolling-30")      return `Rolling 30-Yr<br><span style="font-size:0.66rem;opacity:0.78">${_rolling30Start}\u2013${_rolling30End}</span>`;
+  if (period === "rolling-30")      return `Rolling 30-Yr<br><span style="font-size:0.66rem;opacity:0.78">${rolling30().start}\u2013${rolling30().end}</span>`;
   if (period === "fixed-1991-2020") return `Climate Normal<br><span style="font-size:0.66rem;opacity:0.78">1991\u20132020</span>`;
   return `Period of Record<br><span style="font-size:0.66rem;opacity:0.78">longest available</span>`;
 }
@@ -1959,6 +2103,39 @@ function zoomToState(code) {
     } }
   );
 }
+// Keep the whole popup, and so its close button, on screen: charts load into it,
+// and the map gets dragged, zoomed and resized. Once its point has left the map,
+// close it.
+let _popupCheck = 0;
+function keepPopupInView() {
+  cancelAnimationFrame(_popupCheck);
+  _popupCheck = requestAnimationFrame(checkPopupInView);   // the popup moves just after the map does
+}
+function checkPopupInView() {
+  const at = popupOverlay.getPosition(), size = map.getSize(), view = map.getView();
+  if (!at || !size) return;
+  if (view.getAnimating() || view.getInteracting()) { keepPopupInView(); return; }   // wait for the map to settle
+  const px = map.getPixelFromCoordinate(at);
+  if (!px) return;
+  if (px[0] < 0 || px[1] < 0 || px[0] > size[0] || px[1] > size[1]) {
+    popupOverlay.setPosition(undefined);
+    queryDismissed = true;
+    return;
+  }
+  // OpenLayers' own pan ignores a popup that is on the map but behind the date bar.
+  const p = popupEl.getBoundingClientRect(), m = map.getTargetElement().getBoundingClientRect();
+  const chip = document.getElementById('date-chip');
+  const top = chip.hidden || isMobileView() ? m.top : chip.getBoundingClientRect().bottom;
+  const gap = 8;
+  const dx = p.left < m.left ? p.left - m.left - gap : p.right > m.right && p.width + gap < m.width ? p.right - m.right + gap : 0;
+  const dy = p.top < top ? p.top - top - gap : p.bottom > m.bottom && p.height + gap < m.bottom - top ? p.bottom - m.bottom + gap : 0;
+  if (!dx && !dy) return;
+  const c = view.getCenter(), res = view.getResolution();
+  view.animate({ center: [c[0] + dx * res, c[1] - dy * res], duration: 200 });
+}
+map.on('moveend', keepPopupInView);
+new ResizeObserver(keepPopupInView).observe(popupEl);
+
 map.on('moveend', function() {
   const byUser = !_programmaticMove;
   if (byUser) customMapView = true;
@@ -2116,6 +2293,7 @@ async function handleStatePlugin(rawCode) {
       if (resolvePluginCodeForZoom(activeZoomState) !== newCode || _activePluginCode === newCode) return;
       _activePlugin = mod;
       _activePluginCode = newCode;
+      setTimeout(syncLatestOnly);   // the plugin's own button may need locking
       mod.activate(map, document.querySelector('.sidebar-inner'), { showSpinner, hideSpinner, ensureLayerStack, stackRightLegends, updateMapAttribution, bindInfoTip, removePlugin: function() {
         _userDismissedPlugin = _activePluginCode;
         _autoActivatedPlugin = false;
@@ -2127,7 +2305,8 @@ async function handleStatePlugin(rawCode) {
       }});
       // Tell the user what's new and leave the sidebar exactly where it was;
       // "Show me" is the only thing that takes them there.
-      if (mod.notice) {
+      await _dateReady;
+      if (mod.notice && !viewDate) {   // nothing to add on a past map
         showMapToast({
           id: 'plugin',
           title: mod.notice.title,
@@ -2269,6 +2448,7 @@ document.getElementById("var-select").addEventListener("change", function() {
   }
 
   activeVar = this.value;
+  if (viewDate && !canShowOn(activeVar, activePeriod, viewDate)) leavePast(VAR_CONFIG[activeVar].label);
   saveState();
   setSmDepthVisible(!!VAR_CONFIG[activeVar].isHhpSm);
   setCddThresholdVisible(!!VAR_CONFIG[activeVar].isCdd);
@@ -2375,17 +2555,7 @@ document.getElementById("var-select").addEventListener("change", function() {
       countiesChk.checked = false;
       if (typeof syncOverlayUI === 'function') syncOverlayUI('county');
     }
-    (async () => {
-      if (!hhpLoaded) {
-        showSpinner();
-        try { await loadHhpStreamflow(); } finally { hideSpinner(); }
-      }
-      if (!map.getLayers().getArray().includes(hhpLayer)) map.addLayer(hhpLayer);
-      document.getElementById('map-skeleton')?.remove();
-      ensureLayerStack();
-      showLegendEl(document.getElementById("sf-legend"));
-      stackRightLegends();
-    })();
+    showHhp();
     if (ghcnActive) restyleGhcnLayer();
     return;
   }
@@ -2480,7 +2650,7 @@ function updateVarInfo(varKey) {
     var method = getConvMethod();
     var period = getConvPeriod();
     var convPeriodText;
-    if (period === "rolling-30")           convPeriodText = `a rolling 30-year baseline (${_rolling30Start}\u2013${_rolling30End})`;
+    if (period === "rolling-30")           convPeriodText = `a rolling 30-year baseline (${rolling30().start}\u2013${rolling30().end})`;
     else if (period === "fixed-1991-2020") convPeriodText = `the WMO 1991\u20132020 climate normal`;
     else                                   convPeriodText = `each dataset's full period of record (the longest available, through last year)`;
 
@@ -2517,11 +2687,13 @@ function updateVarInfo(varKey) {
     // SNODAS is one daily layer: no timescale, and the dashboard's reference
     // period does not apply. Its normals are the water years of the SNODAS
     // record before the current one, as the manifest gives them.
-    el.innerHTML = `<p>${cfg.description}</p>`;
+    const snowTip = '<p style="margin-top:6px">Click the map and choose <b>Snow by elevation</b> to see that watershed\u2019s snowpack at each elevation.</p>';
+    el.innerHTML = `<p>${cfg.description}</p>` + snowTip;
     snodasManifest().then(function(m) {
       var r = m && m.roles && m.roles.snodas;
+      if (viewDate) r = { first_year: 2004, last_year: waterYear(viewDate) - 1 };
       if (!r || !r.first_year || !r.last_year || activeVar !== varKey) return;
-      el.innerHTML = `<p>${cfg.description}</p>` +
+      el.innerHTML = `<p>${cfg.description}</p>` + snowTip +
         `<p style="margin-top:4px"><b>Reference period:</b> Anomalies are calculated relative to water years ` +
         `${r.first_year}\u2013${r.last_year} (October 1, ${r.first_year - 1} through September 30, ${r.last_year}), ` +
         `the SNODAS record before the current water year.</p>`;
@@ -2531,14 +2703,14 @@ function updateVarInfo(varKey) {
 
   // Timescale in plain English
   var tsText;
-  if (activeTS === "wy") tsText = "the water year (October 1 through today)";
-  else if (activeTS === "ytd") tsText = "the calendar year to date (January 1 through today)";
+  if (activeTS === "wy") tsText = "the water year (October 1 through " + (viewDate ? "the map date" : "today") + ")";
+  else if (activeTS === "ytd") tsText = "the calendar year to date (January 1 through " + (viewDate ? "the map date" : "today") + ")";
   else tsText = "the last " + parseInt(activeTS) + " days";
 
   // Reference period in plain English
   var periodText;
   if (activePeriod === "rolling-30")
-    periodText = `Anomalies are calculated relative to a rolling 30-year baseline (${_rolling30Start}\u2013${_rolling30End}), which tracks the contemporary climate. The current year is not part of its own baseline.`;
+    periodText = `Anomalies are calculated relative to a rolling 30-year baseline (${rolling30().start}\u2013${rolling30().end}), which tracks the contemporary climate. ${rolling30().own ? 'On this date the baseline still included the map\u2019s own year.' : 'The current year is not part of its own baseline.'}`;
   else if (activePeriod === "fixed-1991-2020")
     periodText = `Anomalies are calculated relative to the WMO 1991\u20132020 climate normal \u2014 the standard fixed reference used internationally for climate monitoring.`;
   else
@@ -2695,6 +2867,8 @@ async function loadZonalRaster(url, useZstd) {
     nodata: (nd === null || nd === undefined) ? null : nd
   };
   _zonalRasterCache.set(url, info);
+  // Stepping through dates would otherwise keep every day's grid in memory.
+  if (_zonalRasterCache.size > 5) _zonalRasterCache.delete(_zonalRasterCache.keys().next().value);
   return info;
 }
 async function getCurrentZonalRaster() {
@@ -2715,9 +2889,7 @@ async function getCurrentZonalRaster() {
     await hhpSmManifestReady;
     url = hhpSmUrl();
   } else if (cfg.isSnodas) {
-    url = cfg.isSnodasRaw
-      ? SNODAS_SWE_URL
-      : SNODAS_SWE_STD_URL;
+    url = snodasSweUrl(cfg.isSnodasRaw);
     useZstd = true;
   } else {
     url = await resolveLayerUrl(cfg.prefix, activeTS, activePeriod);
@@ -2734,7 +2906,7 @@ let _zonalInFlight = 0;
 
 // Which map layer a median was computed from, so rankings never mislabel old numbers.
 function currentLayerKey() {
-  return convActive ? 'conv' : [activeVar, activeTS, activePeriod, activeSmDepth, activeSmTS, activeCddThreshold].join('|');
+  return convActive ? 'conv|' + viewDate : [viewDate, activeVar, activeTS, activePeriod, activeSmDepth, activeSmTS, activeCddThreshold].join('|');
 }
 
 async function computeZonalAverages(srcLayer, type, zIdx) {
@@ -3511,11 +3683,13 @@ function dryWords(varKey) {
 }
 
 const _profileImages = new Map();   // url -> Promise<GeoTIFFImage>
-async function readPointFromCog(url, lon, lat) {
+async function readPointFromCog(url, lon, lat, lib) {
   if (!_profileImages.has(url)) {
-    const p = GeoTIFF.fromUrl(url).then(t => t.getImage());
+    // Small blocks: a single cell needs only the header and one tile.
+    const p = (lib || GeoTIFF).fromUrl(url, { blockSize: 8192 }).then(t => t.getImage());
     p.catch(() => _profileImages.delete(url));
     _profileImages.set(url, p);
+    if (_profileImages.size > 200) _profileImages.delete(_profileImages.keys().next().value);
   }
   const img = await _profileImages.get(url);
   const b = img.getBoundingBox(), w = img.getWidth(), h = img.getHeight();
@@ -3528,7 +3702,7 @@ async function readPointFromCog(url, lon, lat) {
 
 let _profileFocusTs = null;   // restore keyboard focus after the popup redraws
 async function fillProfile(coord) {
-  const slot = popupEl.querySelector('.profile');
+  const slot = popupEl.querySelector('.profile:not(.trend)');
   if (!slot) return;
   const varKey = activeVar, period = activePeriod, cfg = VAR_CONFIG[varKey];
   const vals = await Promise.all(TIMESCALES.map(ts =>
@@ -3551,7 +3725,7 @@ async function fillProfile(coord) {
     '<div class="profile-cols">' + TIMESCALES.map((ts, i) => {
       const v = vals[i], label = TS_FULL[ts] || ts;
       const short = { '365d': '1y', '730d': '2y', wy: 'WY', ytd: 'YTD' }[ts] || ts.replace('d', '');
-      const text = v === null ? 'no data' : cfg.labelFmt(v);
+      const text = v === null ? 'no data' : formatValue(cfg, v);
       const px = v === null ? 0 : Math.max(2, Math.min(1, Math.abs(v - mid) / span) * 28);
       const bar = v === null ? '' : '<i style="height:' + px.toFixed(1) + 'px;' + (v >= mid ? 'bottom' : 'top') + ':50%;background:' + scaleFn(v).hex() + '"></i>';
       return '<button type="button" class="profile-col' + (ts === activeTS ? ' active' : '') + '" data-ts="' + ts + '"' +
@@ -3559,7 +3733,7 @@ async function fillProfile(coord) {
         ' title="' + label + ': ' + text + '" aria-label="' + label + ': ' + text + '. Show on map">' +
         '<span class="profile-plot">' + bar + '</span><span class="profile-ts">' + short + '</span></button>';
     }).join('') + '</div>' +
-    '<div class="profile-note">' + ends.map(e => e[0] + ': ' + (TS_FULL[e[1].ts] || e[1].ts) + ' (' + cfg.labelFmt(e[1].v) + ')').join(' &middot; ') + '</div>';
+    '<div class="profile-note">' + ends.map(e => e[0] + ': ' + (TS_FULL[e[1].ts] || e[1].ts) + ' (' + formatValue(cfg, e[1].v) + ')').join(' &middot; ') + '</div>';
   slot.classList.remove('loading');
   slot.querySelectorAll('.profile-col').forEach(b => b.addEventListener('click', function() {
     if (this.dataset.ts === activeTS) return;
@@ -3572,6 +3746,194 @@ async function fillProfile(coord) {
     if (_profileFocusTs === activeTS) slot.querySelector('.profile-col.active')?.focus({ preventScroll: true });
     _profileFocusTs = null;
   }
+}
+
+// Stored grid value -> the units shown on the page, and its text.
+function toDisplayUnits(cfg, raw) {
+  let v = raw * (cfg.rawScale || 0.01);
+  if (cfg.mmToIn) v /= 25.4;
+  if (cfg.cToF) v *= 9 / 5;
+  return v;
+}
+function formatValue(cfg, v) { return valueText(cfg, v).replace(/^-(?=0(?:\.0+)?(?![\d.]))/, ''); }   // no "-0.0"
+function valueText(cfg, v) {
+  if (cfg.labelFmt) return cfg.labelFmt(v);
+  if (cfg.dynamicType === 'sequential') return v.toFixed(2) + ' in';
+  if (cfg.dynamicType === 'diverging_centered') return v.toFixed(1) + '%';
+  if (cfg.unit) return v.toFixed(1) + ' ' + cfg.unit;
+  if (cfg.mmToIn) return v.toFixed(2) + ' in';
+  return v.toFixed(2);
+}
+
+/* ── Last 30 days at the clicked point ──────────────────────────────
+   One value from each dated map in the archive. Accumulation is left out: a
+   rolling total says little as a line. Choosing a day opens that day's map. */
+const TREND_DAYS = 30;
+let _trend = { at: '', end: null, open: false, focus: false };   // survives the popup's redraws
+const _trendValues = new Map();                                  // url -> value, for one point
+function hasTrend(varKey) {
+  const key = archiveKey(varKey);
+  return !convActive && !!key && key !== 'flow' && varKey !== 'precip-in';
+}
+function addDays(iso, n) { return new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10); }
+function shortDay(iso) {
+  return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+function trendDayUrl(varKey, d) {
+  const cfg = VAR_CONFIG[varKey];
+  if (cfg.isSnodas) return snodasSweDayUrl(d);
+  if (cfg.isHhpSm) return hhpSmDayUrl(activeSmDepth, d);
+  const base = cfg.isCdd ? 'scdd-' + activeCddThreshold + '_' + CDD_CAP + '_' + activePeriod : cfg.prefix + activeTS + '_' + activePeriod;
+  return ARCHIVE_BASE_URL + '/' + d + '/' + base + '_' + d + '.tif';
+}
+async function fillTrend(coord) {
+  const slot = popupEl.querySelector('.trend');
+  if (!slot) return;
+  const varKey = activeVar, cfg = VAR_CONFIG[varKey], key = archiveKey(varKey), at = coord.join();
+  if (_trend.at !== at) { _trendValues.clear(); _trend = { at: at, end: null, open: true, focus: false }; }
+  _trend.open = true;
+  await loadArchives();
+  const all = ARCHIVES[key].dates, first = firstDateOf(varKey, activePeriod);
+  if (!slot.isConnected) return;
+  if (!all.length) { slot.remove(); return; }
+  const shown = archiveDay(key, viewDate || all[all.length - 1]);
+  // Keep the same 30 days while the map moves through them.
+  if (!viewDate) _trend.end = shown;
+  else if (!_trend.end || shown > _trend.end || shown <= addDays(_trend.end, -TREND_DAYS)) _trend.end = shown;
+  const end = _trend.end, start = addDays(end, 1 - TREND_DAYS);
+  const days = all.filter(d => d >= start && d <= end && d >= first);
+  const lib = cfg.isSnodas ? await import('https://cdn.jsdelivr.net/npm/geotiff@3.0.0/+esm').catch(() => null) : null;
+  const urls = days.map(d => trendDayUrl(varKey, d));
+  const loaded = Promise.all(urls.map(async url => {
+    if (_trendValues.has(url)) return;
+    try {
+      const v = await Promise.race([
+        readPointFromCog(url, coord[0], coord[1], lib),
+        new Promise((_, no) => setTimeout(no, 20000))   // one stuck file shouldn't hold up the rest
+      ]);
+      if (_trend.at === at) _trendValues.set(url, v);
+    } catch (e) { /* missing or stuck: leave a gap */ }
+  }));
+  const sofar = () => days.map((d, i) => {
+    const raw = _trendValues.get(urls[i]);
+    return raw === null || raw === undefined ? null : { d: d, v: toDisplayUnits(cfg, raw) };
+  }).filter(Boolean);
+  const ctx = { slot: slot, varKey: varKey, cfg: cfg, key: key, period: activePeriod, start: start, end: end, first: first, shown: shown };
+  // On a slow connection, draw the days that have arrived and fill in the rest.
+  let done = false, drawn = 0;
+  const finished = loaded.then(() => { done = true; });
+  for (let wait = 2000; !done; wait = 1000) {
+    await Promise.race([finished, new Promise(ok => setTimeout(ok, wait))]);
+    if (!slot.isConnected) return;
+    const n = sofar().length;
+    if (!done && n > 1 && n >= drawn + 5) { drawn = n; drawTrend(ctx, sofar(), days.length); }
+  }
+  if (!slot.isConnected) return;
+  if (sofar().length < 2) { slot.remove(); return; }
+  drawTrend(ctx, sofar(), 0);
+}
+function drawTrend(ctx, pts, waitingFor) {
+  const { slot, varKey, cfg, key, start, end, first, shown } = ctx;
+  if (slot.contains(document.activeElement) && document.activeElement.matches('.trend-plot')) _trend.focus = true;
+
+  const W = 264, H = 96, L = 34, Rt = 8, T = 8, B = 78;
+  const mid = /pctile/.test(varKey) ? 0.5 : cfg.dynamicType === 'diverging_centered' ? cfg.center : 0;
+  const vs = pts.map(p => p.v);
+  let lo = Math.min(mid, ...vs), hi = Math.max(mid, ...vs);
+  if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.06;
+  const y = v => B - (v - lo + pad) / (hi - lo + 2 * pad) * (B - T);
+  const dayN = d => Math.round((Date.parse(d) - Date.parse(start)) / 86400000);
+  const x = d => L + dayN(d) / (TREND_DAYS - 1) * (W - L - Rt);
+  const { scaleFn } = buildScale(varKey, cfg.defaultPalette, null, getAppliedRange());
+  const text = v => formatValue(cfg, v);
+  const tick = v => cfg.labelFmt ? text(v) : text(v).replace(/ (in|\u00b0F)$/, '').replace(/\.\d+%$/, '%');
+
+  let path = '';
+  pts.forEach((p, i) => { path += (i && dayN(p.d) - dayN(pts[i - 1].d) === 1 ? 'L' : 'M') + x(p.d).toFixed(1) + ' ' + y(p.v).toFixed(1); });
+  const ends = [Math.max(...vs), Math.min(...vs)].filter(v => Math.abs(y(v) - y(mid)) > 11);
+  const label = (v, cls) => '<text x="' + (L - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" text-anchor="end"' + (cls || '') + '>' + tick(v) + '</text>';
+  // Files through this day use the older baseline, which can show as a small step.
+  const change = key === 'gridmet' && ctx.period !== 'fixed-1991-2020' &&
+    pts[0].d <= OLD_BASELINE_LAST && pts[pts.length - 1].d > OLD_BASELINE_LAST;
+  const cx = change ? ((x(OLD_BASELINE_LAST) + x(addDays(OLD_BASELINE_LAST, 1))) / 2).toFixed(1) : 0;
+  const title = first > start ? 'Since ' + shortDay(first) : 'Last ' + TREND_DAYS + ' days';
+
+  slot.innerHTML = '<div class="profile-head">' + title + '</div>' +
+    '<div class="trend-plot" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="' + pts.length + '" aria-label="' + title + ', ' + (cfg.label + layerDetailSuffix(cfg)).replace(/&middot;/g, '') +
+      '. Arrow keys move through the days; Enter maps one.">' +
+    '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' +
+      '<line class="trend-mid" x1="' + L + '" x2="' + (W - Rt) + '" y1="' + y(mid) + '" y2="' + y(mid) + '"/>' +
+      (change ? '<line class="trend-change" x1="' + cx + '" x2="' + cx + '" y1="2" y2="' + (B + 2) + '"/>' : '') +
+      '<path d="' + path + '"/><line class="trend-cursor" y1="2" y2="' + (B + 2) + '"/>' +
+      pts.map(p => '<circle cx="' + x(p.d).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="3" fill="' + scaleFn(p.v).hex() + '"/>').join('') +
+      label(mid) + ends.map(v => label(v)).join('') +
+      '<text x="' + L + '" y="93">' + shortDay(start) + '</text><text x="' + (W - Rt + 4) + '" y="93" text-anchor="end">' + shortDay(end) + '</text>' +
+    '</svg></div><div class="trend-read"></div>' +
+    (waitingFor ? '<div class="profile-note" role="status">Loading: ' + pts.length + ' of ' + waitingFor + ' days</div>' : '') +
+    (isMobileView() ? '<button type="button" class="profile-more trend-go" disabled>Tap a day to map it</button>' : '') +
+    (change ? '<div class="profile-note">Dashed line: the baseline changed on ' + shortDay(addDays(OLD_BASELINE_LAST, 1)) +
+      ', so a small step there may not be real. <a href="./methods.html#revision-history" target="_blank" rel="noopener">Method change</a></div>' : '');
+  slot.classList.remove('loading');
+
+  const plot = slot.querySelector('.trend-plot'), read = slot.querySelector('.trend-read'), go = slot.querySelector('.trend-go');
+  const cursor = slot.querySelector('.trend-cursor'), dots = slot.querySelectorAll('circle');
+  const on = pts.findIndex(p => p.d === shown), a = pts[0], z = pts[pts.length - 1];
+  let cur = on < 0 ? pts.length - 1 : on;
+  if (on >= 0) {
+    dots[on].classList.add('on');
+    // The popup opened with the map's smoothed pixel; use this cell's own value, as the charts do.
+    const head = popupEl.querySelector('.query-val');
+    head.lastChild.textContent = text(pts[on].v);
+    head.firstChild.style.background = scaleFn(pts[on].v).hex();
+  }
+  function point(i, moving) {
+    cur = i;
+    const p = pts[i];
+    plot.setAttribute('aria-valuenow', i + 1);
+    plot.setAttribute('aria-valuetext', formatDate(p.d) + ': ' + text(p.v) + (i === on ? ', on the map' : ''));
+    cursor.setAttribute('x1', x(p.d)); cursor.setAttribute('x2', x(p.d));
+    cursor.classList.toggle('show', !!moving);
+    read.innerHTML = moving ? '<b>' + shortDay(p.d) + ': ' + text(p.v) + '</b>' + (i === on ? ' (on the map)' : '')
+      : shortDay(a.d) + ': ' + text(a.v) + ' &rarr; ' + shortDay(z.d) + ': ' + text(z.v);
+  }
+  function rest() { point(on < 0 ? pts.length - 1 : on, false); }
+  function openDay(focus) {
+    if (cur === on) return;
+    _trend.focus = !!focus;
+    setViewDate(pts[cur].d);
+  }
+  function nearest(e) {
+    const px = (e.clientX - plot.getBoundingClientRect().left);
+    let best = 0;
+    pts.forEach((p, i) => { if (Math.abs(x(p.d) - px) < Math.abs(x(pts[best].d) - px)) best = i; });
+    return best;
+  }
+  // A finger covers several days, so on touch the tap picks and a button opens.
+  function pick(e) {
+    point(nearest(e), true);
+    if (!go) return;
+    go.disabled = cur === on;
+    go.textContent = cur === on ? 'Tap a day to map it' : 'Show ' + shortDay(pts[cur].d) + ' on the map';
+  }
+  let viaTouch = false;
+  plot.addEventListener('pointerdown', e => { viaTouch = e.pointerType !== 'mouse'; pick(e); });
+  plot.addEventListener('pointermove', pick);
+  plot.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && document.activeElement !== plot) rest(); });
+  plot.addEventListener('click', () => { if (!viaTouch || !go) openDay(false); });
+  if (go) go.addEventListener('click', () => openDay(false));
+  plot.addEventListener('focus', () => { if (plot.matches(':focus-visible')) point(cur, true); });
+  plot.addEventListener('blur', () => { if (!viaTouch) rest(); });
+  plot.addEventListener('keydown', e => {
+    const to = { ArrowLeft: cur - 1, ArrowDown: cur - 1, ArrowRight: cur + 1, ArrowUp: cur + 1, Home: 0, End: pts.length - 1 }[e.key];
+    if (to !== undefined) point(Math.max(0, Math.min(pts.length - 1, to)), true);
+    else if (e.key === 'Enter' || e.key === ' ') openDay(true);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();   // the map pans on arrow keys
+  });
+  rest();
+  if (_trend.focus) { _trend.focus = false; plot.focus({ preventScroll: true }); }
 }
 
 function queryRasterAt(coord) {
@@ -3808,24 +4170,8 @@ function queryRasterAt(coord) {
     '</div>';
   } else {
     const raw = data[0];
-    let scaled = raw * (cfg.rawScale || 0.01);
-    if (cfg.mmToIn) scaled /= 25.4;
-    if (cfg.cToF) scaled *= 9 / 5;
-
-    let displayVal;
-    if (cfg.labelFmt) {
-      displayVal = cfg.labelFmt(scaled);
-    } else if (cfg.dynamicType === 'sequential') {
-      displayVal = scaled.toFixed(2) + " in";
-    } else if (cfg.dynamicType === 'diverging_centered') {
-      displayVal = scaled.toFixed(1) + "%";
-    } else if (cfg.unit) {
-      displayVal = scaled.toFixed(1) + " " + cfg.unit;
-    } else if (cfg.mmToIn) {
-      displayVal = scaled.toFixed(2) + " in";
-    } else {
-      displayVal = scaled.toFixed(2);
-    }
+    const scaled = toDisplayUnits(cfg, raw);
+    const displayVal = formatValue(cfg, scaled);
 
     const paletteKey = cfg.defaultPalette;
     const rangeOv = getAppliedRange();
@@ -3845,6 +4191,10 @@ function queryRasterAt(coord) {
       (!hasProfile(cfg) ? '' : isMobileView() && !_profileFocusTs
         ? '<button type="button" class="profile-more">Compare all timescales</button>'
         : '<div class="profile loading"></div>') +
+      (!hasTrend(activeVar) ? '' : isMobileView() && !(_trend.open && _trend.at === coord.join())
+        ? '<button type="button" class="profile-more trend-more">Show last ' + TREND_DAYS + ' days</button>'
+        : '<div class="profile trend loading"></div>') +
+      (activeVar === 'snodas-swe' ? '<button type="button" class="profile-more snow-more">Snow by elevation</button>' : '') +
     '</div>';
   }
 
@@ -3852,7 +4202,18 @@ function queryRasterAt(coord) {
   popupContent.innerHTML = html;
   popupOverlay.setPosition(ol.proj.fromLonLat(coord));
   fillProfile(coord);
-  const moreBtn = popupContent.querySelector('.profile-more');
+  fillTrend(coord);
+  const snowBtn = popupContent.querySelector('.snow-more');
+  if (snowBtn) snowBtn.addEventListener('click', function() { openSnowAt(coord); });
+  const moreBtn = popupContent.querySelector('.profile-more:not(.snow-more):not(.trend-more)');
+  const trendBtn = popupContent.querySelector('.trend-more');
+  if (trendBtn) trendBtn.addEventListener('click', function() {
+    const slot = document.createElement('div');
+    slot.className = 'profile trend loading';
+    this.replaceWith(slot);
+    popupOverlay.setPosition(ol.proj.fromLonLat(coord));
+    fillTrend(coord);
+  });
   if (moreBtn) moreBtn.addEventListener('click', function() {
     const slot = document.createElement('div');
     slot.className = 'profile loading';
@@ -3909,17 +4270,13 @@ function zonalDisplayValue(feature) {
   // _median holds an integer USDM band index for mode aggregations
   if (feature.get('_isConvMode')) return USDM_CATEGORY_LABELS[Math.round(median)] || median.toFixed(2);
   if (convActive) return median.toFixed(2);
-  if (cfg && cfg.labelFmt) return cfg.labelFmt(median);
-  if (cfg && cfg.dynamicType === 'sequential') return median.toFixed(2) + ' in';
-  if (cfg && cfg.dynamicType === 'diverging_centered') return median.toFixed(1) + '%';
-  if (cfg && cfg.unit) return median.toFixed(1) + ' ' + cfg.unit;
-  if (cfg && cfg.mmToIn) return median.toFixed(2) + ' in';
-  return median.toFixed(2);
+  return cfg ? formatValue(cfg, median) : median.toFixed(2);
 }
 
 function showZonalPopup(feature, typeLabel, coordinate) {
   var cfg = VAR_CONFIG[activeVar];
   var label = convActive ? 'Convergence' : (cfg ? cfg.label : activeVar);
+  var snowHuc = !convActive && activeVar === 'snodas-swe' && ['8', '6', '4', '2'].map(function(l) { return feature.get('huc' + l); }).find(Boolean);
   popupEl.querySelector('.ol-popup-content').innerHTML = '<div style="text-align:center;min-width:140px">' +
     '<div style="font-weight:600;margin-bottom:4px">' + _escAttr(feature.get('_name') || typeLabel) + '</div>' +
     '<div class="query-val">' +
@@ -3929,8 +4286,10 @@ function showZonalPopup(feature, typeLabel, coordinate) {
     '<div class="query-label">' + typeLabel + ' ' + (feature.get('_isConvMode') ? 'Mode' : 'Median') + ' &middot; ' + label + '</div>' +
     '<div class="query-label">' + zonalRankText(feature) + '</div>' +
     '<div class="query-coords" style="font-size:0.75em">' + (feature.get('_count') || 0) + ' grid cells (' + Math.round((feature.get('_coverage') || 0) * 100) + '% coverage)</div>' +
+    (snowHuc ? '<button type="button" class="profile-more snow-more">Snow by elevation</button>' : '') +
   '</div>';
   popupOverlay.setPosition(coordinate);
+  if (snowHuc) popupEl.querySelector('.snow-more').addEventListener('click', function() { openSnow(snowHuc); });
 }
 
 /* ── Ranking panel for Median mode ──────────────────────────────────
@@ -4251,6 +4610,7 @@ function bindInfoTip(tip, html) {
     'convergence': '<strong>Convergence of Evidence</strong> composites multiple drought indices into a single map. Add layers by selecting an index (SPI, SPEI, EDDI, SVPDI) and timescale for each. EDDI and SVPDI signs are automatically harmonized so all indices share the same convention (negative = drought).<br><br><strong>Median</strong> is robust to outliers &mdash; it shows where most indices agree. <strong>Mean</strong> weights all indices equally. Click the map to see each individual index value and the composite result.',
     'interpolate': '<strong>Bilinear interpolation</strong> smooths the raster grid by blending neighboring pixel values, producing a continuous surface instead of discrete grid cells. This is purely a display technique &mdash; no new data is created. When unchecked, each ~4 km grid cell renders as a sharp rectangle (nearest-neighbor), which is useful for seeing the actual data resolution. Interpolation is recommended for general viewing as it reduces visual noise and makes spatial patterns easier to interpret.',
     'county-avg': '<strong>County Averages</strong> computes the median value of the current raster layer within each county boundary, then colors the county polygon accordingly. At ~4 km resolution, small counties (especially in the eastern US) may contain only a few grid cells, making estimates less reliable. County averages update when you switch variables, timescales, or apply a convergence composite.',
+    'map-date': 'Look back at an earlier map. Each layer keeps its own archive, so the first available date changes with the layer; layers that did not exist yet on your date are greyed out in the menu.<br><br>SNOTEL stations, the U.S. Drought Monitor, and watershed snow plots follow the map date. USGS, GHCNd, and Mesonet stations only publish current values, so they are switched off until you return to the latest map.',
     'data-lag': '<strong>Data lag &amp; refresh cadence.</strong><br><br>gridMET, the underlying forcing dataset, is published with an approximately 2-day lag relative to real time — so "Data valid" typically shows a date 2 days in the past.<br><br>The MCO drought pipeline re-runs daily at <strong>22:00 Mountain Time</strong>, downloads any new gridMET days, and republishes the derived Cloud-Optimized GeoTIFFs. If the current values look older than expected, gridMET has not yet been updated for the missing day(s).'
   };
 
@@ -4274,8 +4634,31 @@ function bindInfoTip(tip, html) {
 /* ════════════════════════════════════════════════════════════════
    HHP STREAMFLOW OVERLAY
    ════════════════════════════════════════════════════════════════ */
+let hhpLayerDate = null;        // date of the percentiles on the layer
+let hhpLayerFor;                // the viewDate they were loaded for
+async function showHhp() {
+  cancelRasterLoads();
+  if (!hhpLoaded || hhpLayerFor !== viewDate) {
+    showSpinner();
+    try { await loadHhpStreamflow(); }
+    catch (e) { console.error('HHP streamflow load failed:', e); hideSpinner(); if (activeVar === 'hhp') showLoadError(); return; }
+    if (activeVar !== 'hhp' || hhpLayerFor !== viewDate) return;   // a newer choice is loading
+    hideSpinner();
+  }
+  if (convActive) return;
+  if (!map.getLayers().getArray().includes(hhpLayer)) map.addLayer(hhpLayer);
+  document.getElementById('map-skeleton')?.remove();
+  ensureLayerStack();
+  showLegendEl(document.getElementById("sf-legend"));
+  stackRightLegends();
+  activeDate = hhpLayerDate || "Date N/A";
+  updateDateDisplay();
+}
+
 async function loadHhpStreamflow() {
+  const wanted = viewDate;
   const geojson = await fetchHhpFeatureCollection();
+  if (wanted !== viewDate) return;   // the map date moved on while this loaded
   // Pre-compute styles for HHP features (avoid creating new Style per render)
   var hhpFeatures = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
   var hhpStyleCache = {};
@@ -4298,13 +4681,21 @@ async function loadHhpStreamflow() {
       });
     }
   });
-  hhpLayer = new ol.layer.Vector({
-    source: new ol.source.Vector({ features: hhpFeatures }),
-    style: function(feature) {
+  hhpLayerDate = geojson.date;
+  hhpLayerFor = wanted;
+  const hhpStyle = function(feature) {
       if (feature.get('fit_status') === 'fit_failed') return hhpFailedStyle;
       var key = Math.round(feature.get('pctile') * 1000);
       return hhpStyleCache[key] || null;
-    },
+  };
+  if (hhpLayer) {   // same layer, another date
+    hhpLayer.setSource(new ol.source.Vector({ features: hhpFeatures }));
+    hhpLayer.setStyle(hhpStyle);
+    return;
+  }
+  hhpLayer = new ol.layer.Vector({
+    source: new ol.source.Vector({ features: hhpFeatures }),
+    style: hhpStyle,
     opacity: parseFloat(opacitySlider.value),
     updateWhileAnimating: true,
     updateWhileInteracting: true,
@@ -4488,7 +4879,21 @@ function applyVhiActiveDate() {
   updateDateDisplay();
 }
 
+// Open the VHI week that covers the map date; its own week picker takes over from there.
+let _vhiFollowed = false;
+function syncVhiDate() {
+  if (!viewDate && !_vhiFollowed) return;
+  _vhiFollowed = !!viewDate;
+  let w = viewDate ? isoWeekFromDate(new Date(viewDate + 'T12:00:00')) : _vhiLatestPub;
+  if (w.year > _vhiLatestPub.year || (w.year === _vhiLatestPub.year && w.week > _vhiLatestPub.week)) w = _vhiLatestPub;
+  vhiYear = w.year;
+  document.getElementById('vhi-year').value = String(vhiYear);
+  vhiWeek = rebuildVhiWeekOptions(vhiYear, w.week);
+  updateVhiWeekLabel();
+}
+
 async function showVhi() {
+  cancelRasterLoads();
   document.getElementById('vhi-controls').style.display = '';
   showLegendEl(document.getElementById('vhi-legend'));
   showSpinner('Loading VHI…');
@@ -4497,6 +4902,8 @@ async function showVhi() {
   } finally {
     hideSpinner();
   }
+  if (activeVar !== 'vhi') return;
+  syncVhiDate();
   applyVhiActiveDate();
   if (!vhiTileLayer) {
     vhiTileLayer = buildVhiTileLayer();
@@ -4713,6 +5120,7 @@ document.getElementById("usgs-btn").addEventListener("click", async function () 
     catch (e) { console.error('USGS gauge load failed:', e); return; }
     finally { hideSpinner(); }
   }
+  if (viewDate) return;   // moved to a past map while loading
   map.addLayer(usgsStreamLayer);
   updateSfLegendPeriod();
   setUsgsPeriod(activePeriod);
@@ -4755,60 +5163,95 @@ function snotelPtileText(ptile) {
   return _ordinal(Math.round(ptile)) + ' percentile';
 }
 
-async function loadSnotel() {
-  const [hp, fzstd] = await Promise.all([
-    import("https://cdn.jsdelivr.net/npm/hyparquet/+esm"),
-    import("https://cdn.jsdelivr.net/npm/fzstd@0.1.1/+esm")
-  ]);
-  const compressors = { ZSTD: function(input) {
-    return fzstd.decompress(input instanceof Uint8Array ? input : new Uint8Array(input));
-  } };
-  async function getBuf(path) {
-    const r = await fetch(SNOTEL_BASE + path);
-    if (!r.ok) throw new Error('SNOTEL HTTP ' + r.status + ': ' + path);
-    return r.arrayBuffer();
-  }
-  function readRows(buf, opts) {
-    return new Promise(function(resolve, reject) {
-      hp.parquetRead(Object.assign({ file: buf, rowFormat: 'object', compressors: compressors,
-        onComplete: resolve }, opts || {})).catch(reject);
+let _snotelLib = null, _snotelStations = null, _snotelMan = null, _snotelFor;
+const _snotelTables = new Map();   // table path -> { buf, days: date -> [first row, end row] }
+function snotelLib() {
+  if (!_snotelLib) {
+    _snotelLib = Promise.all([
+      import("https://cdn.jsdelivr.net/npm/hyparquet/+esm"),
+      import("https://cdn.jsdelivr.net/npm/fzstd@0.1.1/+esm")
+    ]).then(function(libs) {
+      const compressors = { ZSTD: function(input) {
+        return libs[1].decompress(input instanceof Uint8Array ? input : new Uint8Array(input));
+      } };
+      return function(buf, opts) {
+        return new Promise(function(resolve, reject) {
+          libs[0].parquetRead(Object.assign({ file: buf, rowFormat: 'object', compressors: compressors, onComplete: resolve }, opts || {})).catch(reject);
+        });
+      };
     });
+    _snotelLib.catch(function() { _snotelLib = null; });
   }
-  const isoDay = function(d) { return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10); };
+  return _snotelLib;
+}
+async function snotelBuf(path) {
+  const r = await fetch(SNOTEL_BASE + path);
+  if (!r.ok) throw new Error('SNOTEL HTTP ' + r.status + ': ' + path);
+  return r.arrayBuffer();
+}
+// One day's rows. A table holds a whole water year, sorted by flavor then date,
+// so index the days once and read only the rows needed.
+async function snotelDay(path, date) {
+  const read = await snotelLib();
+  let t = _snotelTables.get(path);
+  if (!t) {
+    t = { buf: await snotelBuf(path), days: {} };
+    const keys = await read(t.buf, { columns: ['flavor', 'date'] });
+    let lastDate = null, lastIso = '';
+    keys.forEach(function(k, i) {
+      if (k.flavor !== SNOTEL_FLAVOR) return;
+      if (+k.date !== lastDate) { lastDate = +k.date; lastIso = k.date instanceof Date ? k.date.toISOString().slice(0, 10) : String(k.date).slice(0, 10); }
+      const d = t.days[lastIso];
+      if (d) d[1] = i + 1; else t.days[lastIso] = [i, i + 1];
+    });
+    _snotelTables.set(path, t);
+  }
+  const span = t.days[date];
+  if (!span) return [];
+  return read(t.buf, { columns: ['triplet', 'swe', 'swe_ptile'], rowStart: span[0], rowEnd: span[1] });
+}
 
-  const manResp = await fetch(SNOTEL_BASE + "daily/latest/manifest.json");
-  if (!manResp.ok) throw new Error('SNOTEL manifest HTTP ' + manResp.status);
-  const man = await manResp.json();
-  const [stBuf, pcBuf] = await Promise.all([
-    getBuf("stations.parquet"),
-    getBuf("daily/latest/percentiles_" + SNOTEL_ROLE + ".parquet")
-  ]);
-
-  const stations = await readRows(stBuf, {
-    columns: ['triplet','station','state','name','elevation_ft','latitude','longitude','active'] });
-
-  const want = function(r) { return r.flavor === SNOTEL_FLAVOR && isoDay(r.date) === man.date; };
-  const rows = (await readRows(pcBuf, { columns: ['flavor','date','triplet','swe','swe_ptile'] })).filter(want);
+async function loadSnotel() {
+  const wanted = viewDate;
+  if (!_snotelMan) {
+    const manResp = await fetch(SNOTEL_BASE + "daily/latest/manifest.json");
+    if (!manResp.ok) throw new Error('SNOTEL manifest HTTP ' + manResp.status);
+    _snotelMan = await manResp.json();
+  }
+  const man = _snotelMan, past = wanted && wanted < man.date;
+  const date = past ? wanted : man.date, period = snowPeriod(date);
+  if (!_snotelStations) {
+    const read = await snotelLib();
+    _snotelStations = await read(await snotelBuf("stations.parquet"), {
+      columns: ['triplet','station','state','name','elevation_ft','latitude','longitude','active'] });
+  }
+  const stations = _snotelStations;
+  const rows = await snotelDay(past
+    ? 'daily/percentiles/' + period + '/percentiles_' + period + '_wy' + waterYear(date) + '.parquet'
+    : 'daily/latest/percentiles_' + SNOTEL_ROLE + '.parquet', date);
   const obs = {};
   rows.forEach(function(r) { obs[r.triplet] = r; });
 
   // Plots: only link a date whose completion marker exists.
-  const normalsDir = (man.normals && man.normals[SNOTEL_ROLE]) || '';
+  const normalsDir = past ? period : (man.normals && man.normals[SNOTEL_ROLE]) || '';
   const m = /wy(\d{4})-(\d{4})/.exec(normalsDir);
-  snotelInfo = {
-    date: man.date,
+  const info = {
+    date: date,
     periodLabel: m ? ('WY' + m[1] + '–' + m[2]) : SNOTEL_ROLE,
     plotDir: null, plotPeriod: null, plotDate: null
   };
-  const plotDir = man.plots && man.plots[SNOTEL_ROLE];
+  const plotDir = past ? 'daily/plots/' + period + '/' + date : man.plots && man.plots[SNOTEL_ROLE];
   if (plotDir) {
     const parts = plotDir.split('/');
     const pDate = parts[parts.length - 1], pPeriod = parts[parts.length - 2];
     try {
       const idx = await fetch(SNOTEL_BASE + plotDir + '/index_' + pPeriod + '_' + pDate + '.json');
-      if (idx.ok) { snotelInfo.plotDir = plotDir; snotelInfo.plotPeriod = pPeriod; snotelInfo.plotDate = pDate; }
-    } catch (e) { /* no plots today — markers still work */ }
+      if (idx.ok) { info.plotDir = plotDir; info.plotPeriod = pPeriod; info.plotDate = pDate; }
+    } catch (e) { /* no plots that day; markers still work */ }
   }
+  if (wanted !== viewDate) return;   // the map date moved on while this loaded
+  snotelInfo = info;
+  _snotelFor = wanted;
 
   const features = [];
   stations.forEach(function(s) {
@@ -4824,6 +5267,13 @@ async function loadSnotel() {
     });
     features.push(f);
   });
+
+  const dEl = document.getElementById('snotel-date');
+  if (dEl) dEl.textContent = formatDate(snotelInfo.date) + ' · ' + snotelInfo.periodLabel + ' normals';
+  if (snotelLayer) {   // same layer, another date
+    snotelLayer.setSource(new ol.source.Vector({ features: features }));
+    return;
+  }
 
   // Triangles, so SNOTEL reads apart from the round USGS / GHCNd markers.
   const styleCache = {};
@@ -4846,10 +5296,19 @@ async function loadSnotel() {
     updateWhileInteracting: true,
     zIndex: 13
   });
-
-  const dEl = document.getElementById('snotel-date');
-  if (dEl) dEl.textContent = formatDate(snotelInfo.date) + ' · ' + snotelInfo.periodLabel + ' normals';
   snotelLoaded = true;
+}
+// Bring the stations to the map date, if they are on the map.
+async function syncSnotelDate() {
+  if (!snotelLoaded || _snotelFor === viewDate || !map.getLayers().getArray().includes(snotelLayer)) return;
+  try { await loadSnotel(); }
+  catch (e) {
+    console.error('SNOTEL load failed:', e);
+    // Never leave another day's stations under this date.
+    snotelLayer.getSource().clear();
+    _snotelFor = undefined;
+    showMapToast({ id: 'snotel', title: 'SNOTEL stations could not be loaded', body: 'No readings for ' + formatDate(viewDate || todayIso()) + '.' });
+  }
 }
 
 function snotelPlotUrl(station) {
@@ -4863,6 +5322,10 @@ function showSnotelPanel(feature) {
   const swe = feature.get('_snSwe'), elev = feature.get('_snElev');
   document.getElementById("flow-panel-title").textContent =
     feature.get('_snName') + ' (' + feature.get('_snState') + ')';
+  followDate(function() {
+    const hit = snotelLayer.getSource().getFeatures().find(x => x.get('_snTriplet') === feature.get('_snTriplet'));
+    if (hit) showSnotelPanel(hit); else closeFlowPanel();
+  });
   document.getElementById("flow-panel-sub").textContent =
     'SNOTEL · ' + (swe != null ? swe.toFixed(1) + ' in SWE · ' : '') + snotelPtileText(feature.get('_snPtile'));
   const content = document.getElementById("flow-panel-content");
@@ -4875,11 +5338,11 @@ function showSnotelPanel(feature) {
   if (url) {
     const img = document.createElement("img");
     img.alt = "Seasonal snow water equivalent for " + feature.get('_snName');
-    img.onerror = function() { img.remove(); note.textContent = 'No plot is available for this station today. ' + note.textContent; };
+    img.onerror = function() { img.remove(); note.textContent = 'No plot is available for this station on this date. ' + note.textContent; };
     img.src = url;
     content.appendChild(img);
   } else {
-    note.textContent = "Today's plots are not published yet. " + note.textContent;
+    note.textContent = (viewDate ? 'No station plots were saved for this date. ' : "Today's plots are not published yet. ") + note.textContent;
   }
   content.appendChild(note);
   const panel = document.getElementById("flow-panel");
@@ -4901,14 +5364,16 @@ document.getElementById("snotel-btn").addEventListener("click", async function (
     stackRightLegends();
     return;
   }
-  if (!snotelLoaded) {
+  if (!snotelLoaded || _snotelFor !== viewDate) {
     showSpinner('Loading SNOTEL stations…');
     try { await loadSnotel(); }
     catch (e) { console.error('SNOTEL load failed:', e); return; }
     finally { hideSpinner(); }
   }
+  if (!snotelLayer || map.getLayers().getArray().includes(snotelLayer)) return;
   map.addLayer(snotelLayer);
   this.classList.add("is-on");
+  syncSnotelDate();   // in case the date changed while loading
   showLegendEl(document.getElementById("snotel-legend"));
   stackRightLegends();
 });
@@ -5178,6 +5643,7 @@ document.getElementById("ghcn-btn").addEventListener("click", async function() {
     showSpinner('Loading GHCNd stations\u2026');
     try { await loadGhcnStations(); } finally { hideSpinner(); }
   }
+  if (viewDate) return;   // moved to a past map while loading
   ghcnActive = true;
   restyleGhcnLayer();
   map.addLayer(ghcnLayer);
@@ -5488,6 +5954,7 @@ async function loadUsdmForDate(dateStr) {
   geojson.features.forEach(f => simplifyGeom(f.geometry));
   geojson.features.sort((a, b) => a.properties.DM - b.properties.DM);
 
+  if (usdmActiveDate !== dateStr) return;   // a newer week was chosen while this loaded
   // Remove old layer, create new
   if (usdmLayer && map.getLayers().getArray().includes(usdmLayer)) map.removeLayer(usdmLayer);
   // Pre-compute USDM styles by DM class (shared cache, rebuilt on opacity change)
@@ -5513,6 +5980,19 @@ async function loadUsdmForDate(dateStr) {
     map.addLayer(usdmLayer);
     ensureLayerStack();
   }
+}
+
+// Keep the Drought Monitor on the week in effect on the map date. A week chosen
+// by hand on the latest map is left alone.
+let _usdmFollowed = false;
+function syncUsdmDate() {
+  if (!usdmManifestReady || !document.getElementById('usdm-chk').checked || (!viewDate && !_usdmFollowed)) return;
+  const want = viewDate ? usdmAllDates.filter(d => d <= viewDate).pop() : usdmAllDates[usdmAllDates.length - 1];
+  _usdmFollowed = !!viewDate;
+  if (!want || want === usdmActiveDate) return;
+  const sel = document.getElementById('usdm-date-select');
+  sel.value = want;
+  sel.dispatchEvent(new Event('change'));
 }
 
 async function loadUsdm() {
@@ -5665,6 +6145,7 @@ document.getElementById("usdm-chk").addEventListener("change", async function ()
   ensureLayerStack();
   showLegendEl(document.getElementById("usdm-legend"));
   stackRightLegends();
+  syncUsdmDate();
 });
 
 /* ════════════════════════════════════════════════════════════════
@@ -5875,6 +6356,7 @@ const dateCache = {};  // url → date string
 function updateDateDisplay() {
   var el = document.getElementById('data-valid-date-text');
   if (el) el.textContent = formatDate(activeDate);
+  syncDateUi();
 }
 
 function formatDate(iso) {
@@ -6077,16 +6559,16 @@ let lastAppliedRange = null;
 function _loadSnodasLayer(varKey, paletteKey, rangeOverride) {
   // Load ZSTD-compressed SNODAS COG using geotiff.js v3 ESM (has native ZSTD support)
   // OL bundles geotiff.js v2 which lacks ZSTD, so we dynamically import v3 for this
-  var snodasUrl = VAR_CONFIG[varKey].isSnodasRaw
-    ? SNODAS_SWE_URL
-    : SNODAS_SWE_STD_URL;
   var cfg = VAR_CONFIG[varKey];
+  var snodasUrl = snodasSweUrl(cfg.isSnodasRaw);
+  var myGen = _renderGen;
 
   import('https://cdn.jsdelivr.net/npm/geotiff@3.0.0/+esm').then(function(geotiff3) {
     return geotiff3.fromUrl(snodasUrl);
   }).then(function(tiff) {
     return tiff.getImage().then(function(image) {
       return image.readRasters().then(function(rasters) {
+        if (myGen !== _renderGen) return;   // another layer or date was chosen
         var data = rasters[0]; // Float32Array
         var w = image.getWidth(), h = image.getHeight();
         var bbox = image.getBoundingBox();
@@ -6203,14 +6685,25 @@ function _loadSnodasLayer(varKey, paletteKey, rangeOverride) {
         }
         document.getElementById('map-skeleton')?.remove();
         var { legendRows } = buildScale(varKey, paletteKey, null, rangeOverride);
-        buildLegend(varKey, 'Daily (2004\u2013' + new Date().getFullYear() + ')', '', legendRows);
+        buildLegend(varKey, 'Daily (2004\u2013' + (waterYear(viewDate || todayIso()) - 1) + ')', '', legendRows);
         ensureLayerStack();
         hideSpinner();
+        if (anyZonalAvgActive()) {
+          popupOverlay.setPosition(undefined);
+          recomputeActiveZonalAverages();
+        } else if (queryActive && queryLastLatLng && !queryDismissed && popupOverlay.getPosition()) {
+          var asked = queryLastLatLng;
+          map.once('rendercomplete', function() {
+            if (myGen === _renderGen && asked === queryLastLatLng && !queryDismissed) queryRasterAt(asked);
+          });
+        }
       });
     });
   }).catch(function(err) {
     console.error('SNODAS load failed:', err);
+    if (myGen !== _renderGen) return;
     hideSpinner();
+    showLoadError();
   });
 }
 
@@ -6369,23 +6862,43 @@ async function prefetch(varKey, ts, period) {
 /* ════════════════════════════════════════════════════════════════
    LOAD LAYER  (creates OpenLayers GeoTIFF layer via renderLayer)
    ════════════════════════════════════════════════════════════════ */
+let _loadGen = 0;
+// Leaving rasters (HHP, VHI, convergence): anything still loading is dropped.
+function cancelRasterLoads() { _loadGen++; _renderGen++; }
+function showLoadError() {
+  activeDate = "Load error";
+  updateDateDisplay();
+  if (viewDate) showMapToast({ id: 'date', title: 'That map could not be loaded', body: 'Try another date.',
+    actionLabel: 'Back to latest', onAction: function() { setViewDate(null); } });
+}
 async function loadLayer(varKey, ts, period) {
+  const gen = ++_loadGen;
   // Keep the USGS gauge overlay on the selected reference period.
   if (usgsStreamLayer) setUsgsPeriod(activePeriod);
   const cfg = VAR_CONFIG[varKey];
   if (cfg.noRaster) return;
 
   var url;
-  if (cfg.isHhpSm) {
-    await hhpSmManifestReady;
-    url = hhpSmUrl();
-  } else if (cfg.isSnodas) {
-    url = SNODAS_SWE_STD_URL;
-  } else if (cfg.isCdd) {
-    url = await resolveCddUrl('scdd', activeCddThreshold, period);
-  } else {
-    url = await resolveLayerUrl(cfg.prefix, ts, period);
+  try {
+    if (cfg.isHhpSm) {
+      await hhpSmManifestReady;
+      url = hhpSmUrl();
+    } else if (cfg.isSnodas) {
+      url = snodasSweUrl(cfg.isSnodasRaw);
+    } else if (cfg.isCdd) {
+      url = await resolveCddUrl('scdd', activeCddThreshold, period);
+    } else {
+      url = await resolveLayerUrl(cfg.prefix, ts, period);
+    }
+  } catch (e) {
+    if (gen !== _loadGen) return;
+    console.error("Layer load error:", e);
+    if (cogLayer) { map.removeLayer(cogLayer); cogLayer = null; }
+    hideSpinner();
+    showLoadError();
+    return;
   }
+  if (gen !== _loadGen) return;   // a newer choice is loading
 
   updateRangeSection(varKey, null);
 
@@ -6394,7 +6907,10 @@ async function loadLayer(varKey, ts, period) {
 
   // For SNODAS, get date from manifest instead of TIFF metadata
   var datePromise;
-  if (cfg.isSnodas) {
+  if (viewDate && cfg.isSnodas) {
+    dateCache[url] = archiveDay('snodas', viewDate);
+    datePromise = Promise.resolve();
+  } else if (cfg.isSnodas) {
     datePromise = snodasManifest()
       .then(function(manifest) {
         dateCache[url] = manifest.date || "Date N/A";
@@ -6411,14 +6927,16 @@ async function loadLayer(varKey, ts, period) {
   }
 
   datePromise.then(function() {
+    if (gen !== _loadGen) return;
     activeDate = dateCache[url];
     updateDateDisplay();
+    noteDateGap();
 
     if (prevCogLayer && prevCogLayer !== cogLayer) {
       try { map.removeLayer(prevCogLayer); } catch(e) {}
     }
     renderLayer(null, varKey, ts, period, cfg.defaultPalette, getRangeOverride());
-    hideSpinner();
+    if (!cfg.isSnodas) hideSpinner();   // SNODAS hides it once the grid has arrived
 
     // Prefetch neighbor timescales (skip for SNODAS, single-URL SMI, and no-timescale CDD)
     if (!cfg.isSnodas && !cfg.isHhpSm && !cfg.isCdd) {
@@ -6431,11 +6949,11 @@ async function loadLayer(varKey, ts, period) {
     }
   })
   .catch(function(err) {
+    if (gen !== _loadGen) return;
     if (prevCogLayer) { try { map.removeLayer(prevCogLayer); } catch(e) {} }
     hideSpinner();
     console.error("Layer load error:", err);
-    activeDate = "Load error";
-    updateDateDisplay();
+    showLoadError();
   });
 }
 
@@ -6543,6 +7061,7 @@ const CONV_INDICES = {
 let convLayers = []; // array of { varKey, ts }
 let convActive = false;
 let convCogLayer = null;
+let _convGen = 0;           // only the newest composite reaches the map
 let convSubLayers = []; // individual hidden layers for 4+ source canvas approach
 
 function convRenderList() {
@@ -6677,6 +7196,7 @@ document.getElementById('conv-clear-btn').addEventListener('click', function() {
 });
 
 function cleanupConvergence() {
+  _convGen++;
   if (convCogLayer) {
     if (convCogLayer._moveKey) ol.Observable.unByKey(convCogLayer._moveKey);
     try { map.removeLayer(convCogLayer); } catch(e) {}
@@ -6687,8 +7207,7 @@ function cleanupConvergence() {
   // Restore HHP visibility if it was hidden by convergence
   if (hhpLayer) hhpLayer.setVisible(true);
   // GHCNd stations become available again once convergence is off.
-  var _ghcnBtn = document.getElementById('ghcn-btn');
-  if (_ghcnBtn) _ghcnBtn.disabled = false;
+  syncLatestOnly();
   // Restore dropdown label and highlight to current variable
   var csTrigger = document.querySelector('#custom-var-select .cs-label');
   var selOpt = document.getElementById('var-select').selectedOptions[0];
@@ -6703,6 +7222,13 @@ document.getElementById('conv-apply-btn').addEventListener('click', function() {
   var errEl = document.getElementById('conv-error');
   if (convLayers.length < 1) {
     errEl.textContent = 'Select at least 1 layer.';
+    errEl.style.display = 'block';
+    return;
+  }
+  var tooNew = viewDate && convLayers.find(function(l) { return !canShowOn(l.varKey, getConvPeriod(), viewDate); });
+  if (tooNew) {
+    var starts = firstDateOf(tooNew.varKey, getConvPeriod());
+    errEl.textContent = CONV_INDICES[tooNew.varKey].label + ' has no map for ' + formatDate(viewDate) + '.' + (starts ? ' It starts ' + formatDate(starts) + '.' : '');
     errEl.style.display = 'block';
     return;
   }
@@ -6970,7 +7496,7 @@ function qnorm(p) {
 // Rasterize HHP basins to a gridMET-compatible raster
 var _hhpRasterCache = new Map();  // grid signature → rasterized HHP Float32Array (stable per session)
 function rasterizeHhp(hhpGeojson, w, h, bbox) {
-  var _hhpKey = w + 'x' + h + '_' + bbox.join(',');
+  var _hhpKey = hhpGeojson.date + '_' + w + 'x' + h + '_' + bbox.join(',');
   if (_hhpRasterCache.has(_hhpKey)) return _hhpRasterCache.get(_hhpKey);
   console.time('HHP rasterize');
   var raster = new Float32Array(w * h);
@@ -7012,11 +7538,15 @@ function rasterizeHhp(hhpGeojson, w, h, bbox) {
     });
   });
   console.timeEnd('HHP rasterize');
+  if (_hhpRasterCache.size > 3) _hhpRasterCache.clear();
   _hhpRasterCache.set(_hhpKey, raster);
   return raster;
 }
 
 function applyConvergence() {
+  cancelRasterLoads();
+  const myConv = ++_convGen;
+  const convStale = () => myConv !== _convGen || !convActive;
   // Remove existing raster and convergence layers
   if (cogLayer) { map.removeLayer(cogLayer); cogLayer = null; }
   if (convCogLayer) { map.removeLayer(convCogLayer); convCogLayer = null; }
@@ -7041,7 +7571,7 @@ function applyConvergence() {
         return { isHhp: true, geojson: geojson };
       });
     } else if (ci.isSnodas) {
-      var sUrl = SNODAS_SWE_STD_URL;
+      var sUrl = snodasSweUrl();
       return import('https://cdn.jsdelivr.net/npm/geotiff@3.0.0/+esm').then(function(gt3) {
         return gt3.fromUrl(sUrl);
       }).then(function(tiff) {
@@ -7055,7 +7585,7 @@ function applyConvergence() {
       // SMI: standardized float COG (DEFLATE). Resampled to the reference grid like SNODAS.
       // Honor the row's timescale when it maps to an SMI product; else fall back to default.
       return hhpSmManifestReady.then(function() {
-        var smUrl = (ci.smUrls && (ci.smUrls[l.ts] || ci.smUrls[HHP_SM_DEFAULT_TS])) || ci.url;
+        var smUrl = viewDate ? hhpSmPastUrl(l.varKey === 'hhp-sm-middle' ? 'middle' : 'shallow') : (ci.smUrls && (ci.smUrls[l.ts] || ci.smUrls[HHP_SM_DEFAULT_TS])) || ci.url;
         return GeoTIFF.fromUrl(smUrl);
       }).then(function(tiff) {
         return tiff.getImage().then(function(image) {
@@ -7078,6 +7608,7 @@ function applyConvergence() {
   });
 
   Promise.all(fetchPromises).then(async function(rasters) {
+    if (convStale()) return;
     // Use the first gridMET raster as the reference grid (SNODAS/HHP/SMI are resampled to it)
     var refIdx = rasters.findIndex(function(r) { return !r.isSnodas && !r.isHhp && !r.isHhpSm; });
     var w, h, bbox;
@@ -7115,6 +7646,7 @@ function applyConvergence() {
       };
     });
     var _compOut = await _convComposite(_convLayerParams, method, w, h, bbox);
+    if (convStale()) return;
     var compositeData = _compOut.compositeData;
     var nModeData  = _compOut.nModeData;
     var nWorseData = _compOut.nWorseData;
@@ -7230,29 +7762,15 @@ function applyConvergence() {
     convCogLayer._nWorseData = nWorseData;
     convCogLayer._nTotalData = nTotalData;
 
-    // Extract date from first non-SNODAS COG (using the resolved URL so a
-    // fallback to the archive surfaces the actual file date in the legend)
-    var firstNonSnodas = convLayers.find(function(l) { return !CONV_INDICES[l.varKey].isSnodas; });
-    if (firstNonSnodas) {
-      resolveLayerUrl(VAR_CONFIG[firstNonSnodas.varKey].prefix, firstNonSnodas.ts, getConvPeriod())
-        .then(function(firstUrl) {
-          if (!firstUrl) return;
-          if (!dateCache[firstUrl]) {
-            return fetch(firstUrl, { headers: { Range: 'bytes=0-200000' } })
-              .then(function(r) { return r.arrayBuffer(); })
-              .then(function(buf) {
-                dateCache[firstUrl] = extractDateFromTiff(buf) || "Date N/A";
-                activeDate = dateCache[firstUrl];
-                updateDateDisplay();
-                var dateEl = document.querySelector('.map-legend .legend-date');
-                if (dateEl) dateEl.textContent = formatDate(activeDate);
-              });
-          } else {
-            activeDate = dateCache[firstUrl];
-            updateDateDisplay();
-          }
-        }).catch(function() {});
-    }
+    // Valid date: the first gridMET layer's, else the first layer's own source.
+    convDataDate().then(function(date) {
+      if (convStale()) return;
+      activeDate = date || "Date N/A";
+      updateDateDisplay();
+      noteDateGap();
+      var dateEl = document.querySelector('.map-legend .legend-date');
+      if (dateEl) dateEl.textContent = formatDate(activeDate);
+    }).catch(function() {});
 
     map.addLayer(convCogLayer);
     // Hide HHP vector overlay if it's included in the convergence composite
@@ -7308,9 +7826,27 @@ function applyConvergence() {
     }
 
   }).catch(function(err) {
+    if (convStale()) return;
     console.error('Convergence load failed:', err);
     hideSpinner();
+    showLoadError();
   });
+}
+
+async function convDataDate() {
+  const g = convLayers.find(l => archiveKey(l.varKey) === 'gridmet');
+  if (g) {
+    const url = await resolveLayerUrl(VAR_CONFIG[g.varKey].prefix, g.ts, getConvPeriod());
+    if (!dateCache[url]) {
+      const buf = await (await fetch(url, { headers: { Range: 'bytes=0-200000' } })).arrayBuffer();
+      dateCache[url] = extractDateFromTiff(buf) || "Date N/A";
+    }
+    return dateCache[url];
+  }
+  const key = archiveKey(convLayers[0].varKey);
+  if (viewDate) return archiveDay(key, viewDate);
+  const m = await (key === 'snodas' ? snodasManifest() : key === 'smi' ? hhpSmManifestReady : loadHhpManifest());
+  return m && m.date;
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -8414,7 +8950,7 @@ async function downloadGeoTIFF() {
     sourceUrl = SNODAS_SWE_URL;
     filename = 'snodas_swe_current_' + dateStr + '.tif';
   } else if (cfg.isSnodas) {
-    sourceUrl = SNODAS_SWE_STD_URL;
+    sourceUrl = snodasSweUrl();
     filename = 'snodas_swe_standardized_' + dateStr + '.tif';
   } else if (cfg.isHhpSm) {
     await hhpSmManifestReady;
@@ -8422,17 +8958,11 @@ async function downloadGeoTIFF() {
     filename = 'hhp_smi_' + activeSmDepth + '_' + activeSmTS + '_' + dateStr + '.tif';
   } else if (cfg.isCdd) {
     var cddFileBase = 'scdd-' + activeCddThreshold + '_' + CDD_CAP + '_' + activePeriod;
-    sourceUrl = FORCE_ARCHIVE_DATE
-      ? GRIDMET_URL + '/' + FORCE_ARCHIVE_DATE + '/' + cddFileBase + '_' + FORCE_ARCHIVE_DATE + '.tif'
-      : GRIDMET_URL + '/latest/' + cddFileBase + '.tif';
+    sourceUrl = gridmetFileUrl(cddFileBase);
     filename = cddFileBase + '_' + dateStr + '.tif';
   } else {
     var fileBase = cfg.prefix + activeTS + '_' + activePeriod;
-    // Keep the downloaded file consistent with what's on screen while
-    // FORCE_ARCHIVE_DATE is active (see resolveLayerUrl).
-    sourceUrl = FORCE_ARCHIVE_DATE
-      ? GRIDMET_URL + '/' + FORCE_ARCHIVE_DATE + '/' + fileBase + '_' + FORCE_ARCHIVE_DATE + '.tif'
-      : GRIDMET_URL + '/latest/' + fileBase + '.tif';
+    sourceUrl = gridmetFileUrl(fileBase);
     filename = fileBase + '_' + dateStr + '.tif';
   }
 
@@ -8996,6 +9526,12 @@ document.getElementById("download-tiff-btn").addEventListener("click", function(
   downloadGeoTIFF();
 });
 
+// Full-resolution gridMET file for exactly the day on screen.
+function gridmetFileUrl(fileBase) {
+  const day = viewDate && /^\d{4}-\d{2}-\d{2}$/.test(activeDate) ? activeDate : FORCE_ARCHIVE_DATE;
+  return GRIDMET_URL + (day ? '/' + day + '/' + fileBase + '_' + day : '/latest/' + fileBase) + '.tif';
+}
+
 document.getElementById("copy-cog-url-btn").addEventListener("click", function() {
   if (convActive) return;
   const cfg = VAR_CONFIG[activeVar];
@@ -9004,11 +9540,13 @@ document.getElementById("copy-cog-url-btn").addEventListener("click", function()
   if (cfg.isSnodasRaw) {
     url = SNODAS_SWE_URL;
   } else if (cfg.isSnodas) {
-    url = SNODAS_SWE_STD_URL;
+    url = snodasSweUrl();
+  } else if (cfg.isHhpSm) {
+    url = hhpSmUrl();
   } else if (cfg.isCdd) {
-    url = GRIDMET_URL + '/latest/scdd-' + activeCddThreshold + '_' + CDD_CAP + '_' + activePeriod + '.tif';
+    url = gridmetFileUrl('scdd-' + activeCddThreshold + '_' + CDD_CAP + '_' + activePeriod);
   } else {
-    url = GRIDMET_URL + '/latest/' + cfg.prefix + activeTS + '_' + activePeriod + '.tif';
+    url = gridmetFileUrl(cfg.prefix + activeTS + '_' + activePeriod);
   }
   const vsicurl = '/vsicurl/' + url;
   navigator.clipboard.writeText(vsicurl).then(function() {
@@ -9135,11 +9673,15 @@ function showFlowPanel(f) {
   img.onerror = function () {
     plotIdx++;
     if (plotIdx < plotUrls.length) img.src = plotUrls[plotIdx];
-    else { img.onerror = null; content.innerHTML = '<div style="padding:12px;opacity:.8">Plot not available for this basin.</div>'; }
+    else { img.onerror = null; content.innerHTML = '<div style="padding:12px;opacity:.8">Plot not available for this basin on this date.</div>'; }
   };
   img.src = plotUrls[0];
-  img.alt = "Current flow plot";
+  img.alt = "Modelled streamflow for " + name + " against its 30-year range";
   content.appendChild(img);
+  followDate(function() {
+    const hit = hhpLayer && hhpLayer.getSource().getFeatures().find(x => x.get('huc10') === huc10);
+    if (hit) showFlowPanel({ properties: hit.getProperties() }); else closeFlowPanel();
+  });
   const panel = document.getElementById("flow-panel");
   // Reset to default anchored position if it wandered off-screen
   if (panel._dragged) {
@@ -9154,9 +9696,18 @@ function showFlowPanel(f) {
   panel.classList.add("visible");
 }
 
-document.getElementById("flow-panel-close").addEventListener("click", function () {
-  document.getElementById("flow-panel").classList.remove("visible");
-});
+// An open plot either follows the map date or closes; it never stays behind on another day.
+let _panelFollow = null;
+function closeFlowPanel() { document.getElementById("flow-panel").classList.remove("visible"); }
+function followDate(fn) { _panelFollow = { title: document.getElementById("flow-panel-title").textContent, fn: fn }; }
+function syncPanelDate() {
+  if (!document.getElementById("flow-panel").classList.contains("visible")) return;
+  // Panels that don't follow (USGS, Mesonet) set their own title.
+  if (_panelFollow && _panelFollow.title === document.getElementById("flow-panel-title").textContent) _panelFollow.fn();
+  else closeFlowPanel();
+}
+
+document.getElementById("flow-panel-close").addEventListener("click", closeFlowPanel);
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && !document.querySelector(".modal-overlay.active")) {
     document.getElementById("flow-panel").classList.remove("visible");
@@ -9350,6 +9901,291 @@ map.on("click", function (e) { _lastMapTap = e.coordinate; _lastMapTapAt = perfo
 }());
 
 /* ════════════════════════════════════════════════════════════════
+   MAP DATE CONTROLS
+   ════════════════════════════════════════════════════════════════ */
+const dateInput = document.getElementById('date-input');
+let _dateSeq = 0, _datePending = null, _dateTimer = null;
+
+// What the current view can show: { dates, first, last }, or null without an archive.
+function dateLimits() {
+  const shown = convActive && convLayers.length
+    ? convLayers.map(l => [l.varKey, getConvPeriod()]) : [[activeVar, activePeriod]];
+  let first = '', last = '9999', key = null;
+  for (const [v, p] of shown) {
+    const f = firstDateOf(v, p);
+    if (!f) return null;
+    const dates = ARCHIVES[archiveKey(v)].dates;
+    if (f > first) { first = f; key = archiveKey(v); }
+    if (dates[dates.length - 1] < last) last = dates[dates.length - 1];
+  }
+  const dates = ARCHIVES[key].dates.filter(d => d >= first && d <= last);
+  return dates.length ? { dates: dates, first: first, last: last } : null;
+}
+// The archive day on screen, or the one being stepped to.
+function dateShown(lim) {
+  const want = _datePending || viewDate || lim.last;
+  return lim.dates.filter(d => d <= want).pop() || lim.first;
+}
+
+async function setViewDate(date) {
+  const seq = ++_dateSeq;
+  clearTimeout(_dateTimer);
+  _datePending = null;
+  if (date) {
+    await loadArchives();
+    if (seq !== _dateSeq) return;
+    const lim = dateLimits();
+    if (!lim || date >= lim.last) date = null;
+    else if (date < lim.first) date = lim.first;
+  }
+  if (date === viewDate) { syncDateUi(); return; }
+  viewDate = date;
+  hideMapToast('date');
+  syncDateUi();
+  updateVarInfo(activeVar);
+  syncLatestOnly();
+  syncUsdmDate();
+  const snotelReady = syncSnotelDate();
+  let mapReady = null;
+  if (convActive) applyConvergence();
+  else if (activeVar === 'hhp') { popupOverlay.setPosition(undefined); mapReady = showHhp(); }
+  else if (activeVar === 'vhi') showVhi();
+  else loadLayer(activeVar, activeTS, activePeriod);
+  await Promise.all([snotelReady, mapReady]);
+  if (seq === _dateSeq) syncPanelDate();
+}
+// Wait for a pause, so stepping quickly loads only the last day.
+function queueDate(date, ms) {
+  _datePending = date;
+  syncDateUi();
+  clearTimeout(_dateTimer);
+  _dateTimer = setTimeout(function() { setViewDate(date); }, ms);
+}
+async function stepDate(by) {
+  await loadArchives();
+  const lim = dateLimits();
+  if (!lim) { syncDateUi(); return; }
+  const next = lim.dates[lim.dates.indexOf(dateShown(lim)) + by];
+  if (next) queueDate(next, 280);
+}
+// A layer that didn't exist on the map date was opened some other way: say so, go to latest.
+function leavePast(what) {
+  const was = viewDate;
+  viewDate = null;
+  _datePending = null;
+  clearTimeout(_dateTimer);
+  _dateSeq++;
+  syncLatestOnly();
+  syncUsdmDate();
+  syncSnotelDate().then(syncPanelDate);
+  showMapToast({ id: 'date', title: 'Showing the latest map', body: what + ' has no map for ' + formatDate(was) + '.' });
+}
+// The archive skips a few days; say when the map isn't from the day asked for.
+function noteDateGap() {
+  if (!viewDate || activeDate === viewDate || !/^\d{4}-/.test(activeDate)) return;
+  showMapToast({ id: 'date', title: 'No map saved for ' + formatDate(viewDate), body: 'Showing ' + formatDate(activeDate) + ' instead.' });
+}
+
+function syncDateUi() {
+  const vhi = !convActive && activeVar === 'vhi';
+  const lim = dateLimits(), past = !!viewDate, shown = lim && dateShown(lim);
+  document.getElementById('date-controls').hidden = vhi;
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(activeDate) ? activeDate : '';
+  const val = _datePending || (past ? shown : iso) || '';
+  if (dateInput.value !== val) dateInput.value = val;
+  if (lim) { dateInput.min = lim.first; dateInput.max = lim.last; }
+  else { dateInput.removeAttribute('min'); dateInput.max = todayIso(); }
+  const at = lim ? lim.dates.indexOf(shown) : 1;
+  ['date-prev', 'chip-prev'].forEach(id => { document.getElementById(id).disabled = lim && at <= 0; });
+  ['date-next', 'chip-next'].forEach(id => { document.getElementById(id).disabled = !lim || at >= lim.dates.length - 1; });
+  document.getElementById('date-latest').hidden = !past;
+
+  const note = document.getElementById('date-note');
+  let text = lim ? 'This layer goes back to ' + formatDate(lim.first) + '.' : '';
+  const period = convActive ? getConvPeriod() : activePeriod;
+  const onGridmet = convActive ? convLayers.some(l => archiveKey(l.varKey) === 'gridmet') : archiveKey(activeVar) === 'gridmet' && activeVar !== 'precip-in';
+  if (past && viewDate <= OLD_BASELINE_LAST && onGridmet && period !== 'fixed-1991-2020') {
+    text += ' Maps through ' + formatDate(OLD_BASELINE_LAST) + ' counted their own year in the baseline, so they read slightly less extreme than newer maps. <a href="./methods.html#revision-history" target="_blank" rel="noopener">Method change</a>';
+  }
+  if (note.innerHTML !== text) note.innerHTML = text;
+
+  const chip = document.getElementById('date-chip');
+  chip.hidden = !past && !_datePending;
+  // Keep popups from opening underneath the bar.
+  const margin = chip.hidden || isMobileView() ? 20 : 60;
+  if (popupOverlay.autoPan.margin !== margin) {
+    popupOverlay.autoPan.margin = margin;
+    keepPopupInView();
+  }
+  const label = vhi ? (iso ? 'Week ending ' + formatDate(iso) : 'Loading\u2026') : formatDate(_datePending || (/^\d{4}-/.test(activeDate) ? activeDate : viewDate));
+  const chipText = document.getElementById('date-chip-text');
+  if (!chip.hidden && chipText.textContent !== label) chipText.textContent = label;
+  ['chip-prev', 'chip-next'].forEach(id => { document.getElementById(id).hidden = vhi; });
+
+  // Menu: grey out layers that have no map for this date, and say when they start.
+  document.querySelectorAll('#custom-var-select .cs-item').forEach(item => {
+    const off = past && !canShowOn(item.dataset.value, activePeriod, viewDate);
+    item.classList.toggle('cs-off', off);
+    if (off) item.setAttribute('aria-disabled', 'true'); else item.removeAttribute('aria-disabled');
+    let n = item.querySelector('.cs-from');
+    if (!off) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement('span'); n.className = 'cs-from'; item.appendChild(n); }
+    const from = firstDateOf(item.dataset.value, activePeriod);
+    n.textContent = from ? 'From ' + new Date(from + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Latest only';
+  });
+  const fixed = document.getElementById('period-btn-fixed');
+  fixed.disabled = past && archiveKey(activeVar) === 'gridmet' && !canShowOn(activeVar, 'fixed-1991-2020', viewDate);
+  fixed.title = fixed.disabled ? 'This reference period starts ' + formatDate(GRIDMET_FIRST_FIXED) : getPeriodLabel('fixed-1991-2020');
+  const roll = document.getElementById('period-btn-rolling'), rollText = getPeriodShortLabel('rolling-30');
+  if (roll.dataset.label !== rollText) { roll.innerHTML = rollText; roll.dataset.label = rollText; roll.title = getPeriodLabel('rolling-30'); }
+}
+
+/* Stations that only publish current values: off while on a past map, back on after. */
+const _stationsPaused = new Set();
+function syncLatestOnly() {
+  const past = !!viewDate;
+  document.querySelectorAll('[data-latest-only]').forEach(btn => {
+    if (past && btn.classList.contains('is-on')) { _stationsPaused.add(btn.id); btn.click(); }
+    btn.disabled = past || (btn.id === 'ghcn-btn' && convActive);
+    let tag = btn.querySelector('.latest-only');
+    if (past && !tag) { tag = document.createElement('span'); tag.className = 'latest-only'; tag.textContent = 'Latest only'; btn.appendChild(tag); }
+    if (!past && tag) tag.remove();
+    if (!past && !btn.disabled && _stationsPaused.has(btn.id) && !btn.classList.contains('is-on')) btn.click();
+    if (!past && !btn.disabled) _stationsPaused.delete(btn.id);
+  });
+}
+
+document.getElementById('date-prev').addEventListener('click', function() { stepDate(-1); });
+document.getElementById('date-next').addEventListener('click', function() { stepDate(1); });
+document.getElementById('chip-prev').addEventListener('click', function() { stepDate(-1); });
+document.getElementById('chip-next').addEventListener('click', function() { stepDate(1); });
+document.getElementById('date-latest').addEventListener('click', function() { setViewDate(null); dateInput.focus({ preventScroll: true }); });
+document.getElementById('chip-latest').addEventListener('click', function() { setViewDate(null); });
+dateInput.addEventListener('focus', loadArchives);
+dateInput.addEventListener('change', async function() {
+  await loadArchives();
+  const v = this.value, lim = dateLimits();
+  // Half-typed years arrive here too (0002, 0020); wait for something in range.
+  if (!v || !lim || v < lim.first || v > lim.last) return;
+  queueDate(v, 600);
+});
+dateInput.addEventListener('blur', function() {
+  if (_datePending) return;
+  const v = this.value, lim = dateLimits();
+  if (v && lim && (v < lim.first || v > lim.last)) {
+    showMapToast({ id: 'date', title: 'No map for that date', body: 'This layer has maps from ' + formatDate(lim.first) + ' to ' + formatDate(lim.last) + '.' });
+  }
+  syncDateUi();
+});
+// Learn the dates once the first map is up, so the picker opens with its limits set.
+(window.requestIdleCallback || function(cb) { setTimeout(cb, 1500); })(function() { loadArchives().then(syncDateUi); }, { timeout: 4000 });
+
+/* ════════════════════════════════════════════════════════════════
+   WATERSHED SNOW PLOTS (SNODAS SWE by elevation, and through the season)
+   One plot per watershed (HUC2-HUC8) and day; see
+   data2.climate.umt.edu/snodas/zonal/daily/plots/README.md
+   ════════════════════════════════════════════════════════════════ */
+const SNOW_PLOTS = DATA_HOST + '/snodas/zonal/daily/plots/';
+const SNOW_FLAVOR = 'empirical';
+let snowType = 'hypsomeswe';
+let _snowSeq = 0;
+const _snowOutline = new ol.layer.Vector({
+  source: new ol.source.Vector(),
+  style: [
+    new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#fff', width: 6 }) }),
+    new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#111', width: 2.5 }) })
+  ]
+});
+_snowOutline.setMap(map);
+new MutationObserver(function() {
+  if (!document.getElementById('flow-panel').classList.contains('visible')) _snowOutline.getSource().clear();
+}).observe(document.getElementById('flow-panel'), { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(function() {   // another source took over the panel
+  if (!document.querySelector('#flow-panel-content .snow-tools')) _snowOutline.getSource().clear();
+}).observe(document.getElementById('flow-panel-content'), { childList: true });
+
+async function openSnowAt(coord) {
+  showSpinner();
+  try {
+    const hucs = await loadHucLevel('8');
+    const inside = f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)
+      .some(poly => pointInPolygon(coord[0], coord[1], poly[0]));
+    const hit = hucs.features.find(inside);
+    if (hit) await openSnow(hit.properties.huc8);
+    else showMapToast({ id: 'snow', title: 'No watershed here', body: 'Try a point farther inland.' });
+  } catch (e) {
+    console.error('Watershed lookup failed:', e);
+    showMapToast({ id: 'snow', title: 'Watersheds could not be loaded', body: 'Please try again.' });
+  } finally { hideSpinner(); }
+}
+
+// huc: the watershed to show. from: the HUC8 first clicked, so the size buttons can go back down.
+async function openSnow(huc, from) {
+  const seq = ++_snowSeq;
+  from = from || huc;
+  let date;
+  const level = String(huc.length);
+  const [hucs, man] = await Promise.all([loadHucLevel(level), viewDate ? null : snodasManifest().catch(() => null)]);
+  if (seq !== _snowSeq) return;
+  date = viewDate ? archiveDay('snodas', viewDate) : (man && man.date) || todayIso();
+  const period = snowPeriod(date);
+  const feat = hucs.features.find(f => f.properties['huc' + level] === huc);
+  const name = feat ? feat.properties._name : 'Watershed ' + huc;
+  document.getElementById('flow-panel-title').textContent = name;
+  document.getElementById('flow-panel-sub').textContent = 'SNODAS snowpack · HUC' + level + ' ' + huc + ' · ' + formatDate(date);
+  const content = document.getElementById('flow-panel-content');
+  const keepFocus = content.contains(document.activeElement) ? document.activeElement.dataset.snow : null;
+  content.innerHTML = '';
+
+  const tools = document.createElement('div');
+  tools.className = 'snow-tools';
+  const strip = (label, opts, on, pick) => {
+    const g = document.createElement('div');
+    g.className = 'depth-strip';
+    g.setAttribute('role', 'group');
+    g.setAttribute('aria-label', label);
+    opts.forEach(([value, text]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'depth-btn' + (value === on ? ' active' : '');
+      b.textContent = text;
+      b.dataset.snow = value;
+      b.setAttribute('aria-pressed', String(value === on));
+      b.addEventListener('click', () => pick(value));
+      g.appendChild(b);
+    });
+    tools.appendChild(g);
+  };
+  strip('Plot', [['hypsomeswe', 'By elevation'], ['swe', 'This season']], snowType, v => { snowType = v; openSnow(huc, from); });
+  const sizes = ['8', '6', '4', '2'].filter(l => +l <= from.length);
+  if (sizes.length > 1) strip('Watershed size', sizes.map(l => [l, 'HUC' + l]), level, l => openSnow(from.slice(0, +l), from));
+  content.appendChild(tools);
+
+  const note = document.createElement('div');
+  note.className = 'snow-note';
+  note.textContent = 'Compared with water years 2004–' + (waterYear(date) - 1) + '. ' +
+    (snowType === 'swe' ? 'Snow water for the whole watershed through the season.' : 'Black line: snow water on this date. Colors: the normal range at each elevation.');
+  const img = document.createElement('img');
+  img.alt = (snowType === 'swe' ? 'Seasonal snow water equivalent' : 'Snow water equivalent by elevation') + ' for ' + name + ' on ' + formatDate(date) +
+    ', against drought and wet classes from water years 2004–' + (waterYear(date) - 1);
+  img.onerror = function() {
+    img.remove();
+    note.textContent = date < HYPSO_FIRST ? 'Watershed snow plots start ' + formatDate(HYPSO_FIRST) + '.'
+      : 'No plot for this watershed on ' + formatDate(date) + '. Watersheds that rarely have snow don’t get one.';
+  };
+  img.src = SNOW_PLOTS + period + '/' + date + '/' + SNOW_FLAVOR + '/' + huc + '_' + snowType + '_' + period + '_' + SNOW_FLAVOR + '_' + date + '.png';
+  content.append(img, note);
+  if (keepFocus) content.querySelector('[data-snow="' + keepFocus + '"]')?.focus({ preventScroll: true });
+
+  _snowOutline.getSource().clear();
+  if (feat) _snowOutline.getSource().addFeature(new ol.format.GeoJSON().readFeature(feat, { featureProjection: 'EPSG:3857' }));
+  followDate(() => openSnow(huc, from));
+  popupOverlay.setPosition(undefined);
+  queryDismissed = true;
+  document.getElementById('flow-panel').classList.add('visible');
+}
+
+/* ════════════════════════════════════════════════════════════════
    URL STATE PERSISTENCE
    ════════════════════════════════════════════════════════════════ */
 function saveState() {
@@ -9400,6 +10236,7 @@ function buildShareUrl() {
   const qp = new URLSearchParams();
   const ov = overlaysToParam();
   if (ov) qp.set('ov', ov);
+  if (viewDate) qp.set('date', viewDate);
   if (activeTheme && activeTheme !== 'dark') qp.set('theme', activeTheme);
   if (activeBasemap && activeBasemap !== 'natgeo') qp.set('basemap', activeBasemap);
 
@@ -9611,6 +10448,7 @@ function loadState() {
   if (!['dark','light','high-contrast'].includes(theme)) return null;
   const basemap = params.get('basemap') || 'natgeo';
   if (!BASEMAPS[basemap]) return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : null;
   const mapView = (zoom !== null && lat !== null && lng !== null && !isNaN(zoom) && !isNaN(lat) && !isNaN(lng))
     ? { zoom, lat, lng } : null;
 
@@ -9640,6 +10478,7 @@ function loadState() {
       theme: theme,
       basemap: basemap,
       mapView: mapView,
+      date: date,
       // Also set regular var defaults so rest of init doesn't break
       var: 'spi', ts: DEFAULT_TS, period: 'rolling-30'
     };
@@ -9652,7 +10491,7 @@ function loadState() {
   if (zoomSt && !STATE_BOUNDS[zoomSt] && !zoomSt.startsWith("AIANNH:")) return null;
   const smDepth = VAR_CONFIG[v].isHhpSm ? validSmDepth(params.get('smd')) : null;
   const cddThreshold = VAR_CONFIG[v].isCdd ? (validCddThreshold(params.get('cddt')) || CDD_DEFAULT_THRESHOLD) : null;
-  return { var: v, ts: ts || DEFAULT_TS, period: period || 'rolling-30', zoomState: zoomSt, theme: theme, basemap: basemap, mapView: mapView, smDepth: smDepth, cddThreshold: cddThreshold };
+  return { var: v, ts: ts || DEFAULT_TS, period: period || 'rolling-30', zoomState: zoomSt, theme: theme, basemap: basemap, mapView: mapView, date: date, smDepth: smDepth, cddThreshold: cddThreshold };
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -9721,6 +10560,14 @@ function initCustomSelect() {
       }
       if (opt.selected || opt.value === activeVar) item.classList.add('active');
       item.addEventListener('click', () => {
+        if (item.classList.contains('cs-off')) {
+          container.classList.remove('open');
+          const from = firstDateOf(opt.value, activePeriod);
+          showMapToast({ id: 'date', title: 'Not available on ' + formatDate(viewDate),
+            body: VAR_CONFIG[opt.value].label + (from ? ' starts ' + formatDate(from) + '.' : ' has no archive.'),
+            actionLabel: 'Open latest', onAction: async () => { await setViewDate(null); item.click(); } });
+          return;
+        }
         panel.querySelectorAll('.cs-item').forEach(i => i.classList.remove('active'));
         item.classList.add('active');
         trigger.querySelector('.cs-label').textContent = opt.textContent;
@@ -9929,19 +10776,25 @@ renderRegionalPartners();
 // Set initial opacity slider fill
 opacitySlider.style.setProperty('--fill', (parseFloat(opacitySlider.value) * 100) + '%');
 
+// A dated link needs the archive's dates before anything loads.
+const _dateReady = savedState && savedState.date ? loadArchives().then(function() {
+  const asked = savedState.date;
+  const layers = savedState.isConvergence ? savedState.convLayers.map(l => [l.varKey, savedState.convPeriod]) : [[activeVar, activePeriod]];
+  const newest = layers.map(([v]) => { const k = archiveKey(v); return k ? ARCHIVES[k].dates.slice(-1)[0] || '' : '9999'; }).sort()[0];
+  if (asked >= newest && newest) return;   // that is the latest map
+  if (layers.every(([v, p]) => canShowOn(v, p, asked))) {
+    viewDate = asked;
+    updateVarInfo(activeVar);
+    syncLatestOnly();
+  } else {
+    showMapToast({ id: 'date', title: 'Showing the latest map', body: 'This link is for ' + formatDate(asked) + ', which has no saved map for this layer.' });
+  }
+}) : null;
+function openFirstMap() {
 if (activeVar === 'hhp') {
-  (async () => {
-    if (!hhpLoaded) {
-      showSpinner();
-      try { await loadHhpStreamflow(); } finally { hideSpinner(); }
-    }
-    if (!map.getLayers().getArray().includes(hhpLayer)) map.addLayer(hhpLayer);
-    document.getElementById('map-skeleton')?.remove();
-    ensureLayerStack();
-    showLegendEl(document.getElementById("sf-legend"));
-    stackRightLegends();
-
-  })();
+  showHhp();
+} else if (activeVar === 'vhi') {
+  document.getElementById('var-select').dispatchEvent(new Event('change'));   // tiles, not a raster: same path as the menu
 } else if (savedState && savedState.isConvergence) {
   // Restore convergence state from URL — defer until map is ready
   convLayers = savedState.convLayers;
@@ -9982,10 +10835,12 @@ if (activeVar === 'hhp') {
 } else {
   loadLayer(activeVar, activeTS, activePeriod);
 }
+}
+if (_dateReady) _dateReady.then(openFirstMap); else openFirstMap();
 
 // Overlays from a share link, once the default boundary layers exist to act on.
 const _sharedOverlays = savedState && new URLSearchParams(window.location.search).get('ov');
-if (_sharedOverlays) Promise.all([_statesReady, _countiesReady]).then(function() { restoreOverlays(_sharedOverlays); });
+if (_sharedOverlays) Promise.all([_statesReady, _countiesReady, _dateReady]).then(function() { restoreOverlays(_sharedOverlays); });
 
 // Popstate handler
 window.addEventListener('popstate', function() {
@@ -10247,11 +11102,19 @@ window._debug = { get cogLayer() { return cogLayer; }, get map() { return map; }
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></div>
-      <div class="tips-text"><strong>Point query.</strong> With the point query tool active (on by default), click anywhere on the map to see the exact value and color at that location. For drought indices and percentiles, the popup also charts every timescale; choose a bar to map it.</div>
+      <div class="tips-text"><strong>Point query.</strong> With the point query tool active (on by default), click anywhere on the map to see the exact value and color at that location. For drought indices and percentiles, the popup also charts every timescale; choose a bar to map it. Most layers also show the last 30 days there; choose a day to map it.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="18" x2="10" y2="18"/></svg></div>
       <div class="tips-text"><strong>Rank areas.</strong> Under <strong>Overlays</strong>, set any boundary to <strong>Median</strong>, then use the <strong>Rank</strong> button on the map to list areas from driest to wettest, zoom to one, or download the list as a CSV.</div>
+    </div>
+    <div class="tips-item">
+      <div class="tips-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+      <div class="tips-text"><strong>Go back in time.</strong> Use <strong>Map Date</strong> under <strong>Data Layer</strong> to open an earlier map, then step day by day. How far back you can go depends on the layer.</div>
+    </div>
+    <div class="tips-item">
+      <div class="tips-icon"><svg viewBox="0 0 24 24"><path d="M2 20l7-13 4 7 3-5 6 11z"/></svg></div>
+      <div class="tips-text"><strong>Snow by elevation.</strong> With the SNODAS snowpack layer on, click the map and choose <strong>Snow by elevation</strong> to see how that watershed&rsquo;s snow compares with normal from valley to peak.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>

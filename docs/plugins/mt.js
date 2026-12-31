@@ -199,6 +199,7 @@ function injectSidebar(sidebar) {
   toggleBtn.id = 'mesonet-btn';
   toggleBtn.type = 'button';
   toggleBtn.innerHTML = '<span>Mesonet Soil Moisture</span>';
+  toggleBtn.dataset.latestOnly = '';   // no archive: locked while the map shows a past date
   btnRow.appendChild(toggleBtn);
   sectionBodyEl.appendChild(btnRow);
 
