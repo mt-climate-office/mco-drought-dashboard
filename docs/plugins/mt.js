@@ -16,8 +16,16 @@ const DEPTHS = [
 
 const TIP_TEXT = 'Soil moisture anomaly from the Montana Mesonet network. ' +
   'Stations show current conditions relative to historical averages. ' +
-  'Colors follow the standard drought classification scale. ' +
+  'Colors follow the standard drought classification scale; grey means frozen soil and black means no anomaly is available. ' +
   'Click a station to view a time series of soil moisture percentiles.';
+
+// Shown by the dashboard as a small map notice when the plugin activates.
+export const notice = {
+  title: 'Montana Mesonet data available',
+  body: 'Soil moisture stations can now be added under Station Data.',
+  section: 'sec-station',
+  target: '#sec-mt-soil',
+};
 
 // Module state
 let activeDepth = 'shallow';
@@ -67,6 +75,7 @@ async function loadDepthLayer(map) {
 
   _helpers.showSpinner();
   try {
+    await ensureFGB();
     const geojson = await fetchDepthData(activeDepth);
     const depth = DEPTHS.find(d => d.key === activeDepth);
 
@@ -77,6 +86,7 @@ async function loadDepthLayer(map) {
       const val = f.properties.anom;
       f.properties._name = name;
       f.properties._val = val;
+      f.properties._tooltip = name + ': ' + anomalyText(f.properties);
       f.properties._plotUrl = PLOT_BASE + stationId + '_' + depth.plot + '_current.png';
     });
 
@@ -108,9 +118,7 @@ async function loadDepthLayer(map) {
 
     map.addLayer(markerLayer);
 
-    // Hover tooltip
-    map.on('pointermove', _onPointerMove);
-
+    // Hover text comes from the dashboard's own tooltip (feature _tooltip).
     // Click to show plot
     map.on('click', _onMarkerClick);
 
@@ -120,24 +128,12 @@ async function loadDepthLayer(map) {
   }
 }
 
-// Pointer move handler for tooltips
-function _onPointerMove(e) {
-  if (e.dragging) return;
-  const hit = _map.forEachFeatureAtPixel(e.pixel, function(feature, layer) {
-    if (layer === markerLayer) return feature;
-  });
-  const tooltipEl = document.querySelector('.county-tooltip');
-  const tooltipOverlay = _map.getOverlays().getArray().find(o => o.getElement() === tooltipEl);
-  if (hit && hit.get('_name')) {
-    var valText = '';
-    var v = hit.get('_val');
-    if (v != null && !isNaN(v)) valText = ': ' + parseFloat(v).toFixed(2);
-    if (tooltipEl) tooltipEl.innerHTML = hit.get('_name') + valText;
-    if (tooltipOverlay) tooltipOverlay.setPosition(e.coordinate);
-    _map.getTargetElement().style.cursor = 'pointer';
-  } else {
-    if (tooltipOverlay) tooltipOverlay.setPosition(undefined);
-  }
+// Current status in words. Upstream paints frozen stations grey and stations
+// without an anomaly black, so say which it is.
+function anomalyText(p) {
+  if (p.frozen === true) return 'frozen soil';
+  const v = parseFloat(p.anom);
+  return isNaN(v) ? 'anomaly not available' : v.toFixed(2);
 }
 
 // Click handler for station plots
@@ -154,8 +150,8 @@ function _onMarkerClick(e) {
   if (!plotUrl) return;
 
   // Open in the flow panel (same as HHP)
-  var val = hit.get('_val');
-  var valStr = (val != null && !isNaN(val)) ? ' (Anomaly: ' + parseFloat(val).toFixed(2) + ')' : '';
+  const status = anomalyText(hit.getProperties());
+  const valStr = ' \u00b7 ' + (/^-?\d/.test(status) ? 'Anomaly ' + status : status.charAt(0).toUpperCase() + status.slice(1));
   document.getElementById('flow-panel-title').textContent = name;
   document.getElementById('flow-panel-sub').textContent = 'Soil Moisture \u2014 ' + depth.label + valStr;
   const content = document.getElementById('flow-panel-content');
@@ -173,18 +169,14 @@ function _onMarkerClick(e) {
 // ── Sidebar injection ────────────────────────────────────────────
 function injectSidebar(sidebar) {
   // The plugin lives INSIDE the Station Data section as a state-specific
-  // sub-block, right below the CONUS-scale GHCN and USGS controls. This
-  // keeps station-related data co-located instead of scattering it across
-  // its own top-level section.
+  // sub-block, below the CONUS-scale station controls, so station data stays
+  // in one place.
   const stationBody = sidebar.querySelector('#sec-station');
   if (!stationBody) return;
 
-  // Container — one node so deactivate can remove it atomically. Retains
-  // `data-sec="sec-mt-soil"` so the activation toast anchor still works.
+  // Container — one node so deactivate can remove it atomically.
   sectionBodyEl = document.createElement('div');
   sectionBodyEl.id = 'sec-mt-soil';
-  sectionBodyEl.className = 'plugin-highlight';
-  sectionBodyEl.setAttribute('data-sec', 'sec-mt-soil');
   sectionBodyEl.style.cssText =
     'margin-top:12px;padding-top:10px;border-top:1px solid var(--border);';
 
@@ -210,17 +202,13 @@ function injectSidebar(sidebar) {
   btnRow.appendChild(toggleBtn);
   sectionBodyEl.appendChild(btnRow);
 
-  // Divider between the layer toggle and the plugin-management controls
-  const divider = document.createElement('hr');
-  divider.style.cssText = 'border:none;border-top:1px solid var(--border);margin:8px 0;';
-  sectionBodyEl.appendChild(divider);
-
   // Depth selector (hidden until enabled)
   const strip = document.createElement('div');
   strip.className = 'depth-strip';
   strip.style.display = 'none';
   DEPTHS.forEach(d => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'depth-btn' + (d.key === activeDepth ? ' active' : '');
     // Name on the first line, depth range on the second (matches the SMI selector).
     btn.innerHTML = d.name + '<br><span class="ts-btn-sub">' + d.range + '</span>';
@@ -253,10 +241,13 @@ function injectSidebar(sidebar) {
       if (mesoLeg) mesoLeg.style.display = 'none';
       if (_helpers.stackRightLegends) _helpers.stackRightLegends();
     }
+    // The attribution badge keys off the legend, which changed just now.
+    if (_helpers.updateMapAttribution) _helpers.updateMapAttribution();
   });
 
   // Remove plugin button
   const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
   removeBtn.textContent = '\u2715 Remove Montana Plugin';
   removeBtn.style.cssText = 'margin-top:8px;width:100%;padding:6px 10px;font-size:0.7rem;font-family:var(--font-display);background:var(--overlay-hover-sm);color:var(--text-muted);border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer;transition:var(--transition);';
   removeBtn.addEventListener('mouseenter', () => { removeBtn.style.background = 'var(--accent-hover)'; removeBtn.style.color = 'var(--text-primary)'; });
@@ -269,68 +260,21 @@ function injectSidebar(sidebar) {
   // Insert as the last child of Station Data (below the CONUS-scale toggles)
   stationBody.appendChild(sectionBodyEl);
 
-  // Wire info-tip on the sub-label to the shared portal
-  const tipEl = subLabel.querySelector('.info-tip');
-  const portal = document.getElementById('info-tip-portal');
-  if (tipEl && portal) {
-    const show = () => {
-      portal.innerHTML = TIP_TEXT;
-      const rect = tipEl.getBoundingClientRect();
-      const sidebarEl = document.getElementById('sidebar');
-      const sidebarRight = sidebarEl ? sidebarEl.getBoundingClientRect().right : 290;
-      portal.style.left = (sidebarRight + 10) + 'px';
-      portal.style.top = Math.max(10, rect.top - 10) + 'px';
-      portal.style.display = 'block';
-    };
-    const hide = () => { portal.style.display = 'none'; };
-    tipEl.addEventListener('mouseenter', show);
-    tipEl.addEventListener('mouseleave', hide);
-    tipEl.addEventListener('focus', show);
-    tipEl.addEventListener('blur', hide);
-  }
-
-  // Remove pulse after animation
-  sectionBodyEl.addEventListener('animationend', () => {
-    sectionBodyEl.classList.remove('plugin-highlight');
-  });
+  if (_helpers.bindInfoTip) _helpers.bindInfoTip(subLabel.querySelector('.info-tip'), TIP_TEXT);
 }
 
 // ── Public API ───────────────────────────────────────────────────
-export async function activate(map, sidebar, helpers) {
+// Adds the controls only. It deliberately doesn't expand, scroll, or focus the
+// sidebar; the dashboard announces the new data with `notice` instead.
+export function activate(map, sidebar, helpers) {
   _map = map;
   _helpers = helpers || {};
-  await ensureFGB();
   injectSidebar(sidebar);
-  // Expand the Station Data section so the newly-added plugin sub-block is
-  // visible without the user having to hunt for it.
-  const stationLabel = sidebar.querySelector('[data-sec="sec-station"]');
-  const stationBody = sidebar.querySelector('#sec-station');
-  if (stationLabel && stationLabel.classList.contains('sec-collapsed')) {
-    stationLabel.classList.remove('sec-collapsed');
-    if (stationBody) stationBody.classList.remove('sec-collapsed');
-  }
-  // Smooth-scroll the sidebar so the newly-added Mesonet sub-block is in view.
-  // Wait a frame so the just-applied expand/insert has laid out and the
-  // element's offsetTop is accurate.
-  requestAnimationFrame(() => {
-    const scroller = sidebar.classList.contains('sidebar-inner')
-      ? sidebar
-      : sidebar.querySelector('.sidebar-inner') || sidebar;
-    if (sectionBodyEl && scroller) {
-      const targetTop = Math.max(0, sectionBodyEl.offsetTop - 12);
-      if (typeof scroller.scrollTo === 'function') {
-        scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
-      } else {
-        scroller.scrollTop = targetTop;
-      }
-    }
-  });
 }
 
 export function deactivate(map, sidebar) {
   // Remove event listeners
   if (_map) {
-    _map.un('pointermove', _onPointerMove);
     _map.un('click', _onMarkerClick);
   }
   if (markerLayer) {
@@ -341,6 +285,7 @@ export function deactivate(map, sidebar) {
   const mesoLeg = document.getElementById('mesonet-legend');
   if (mesoLeg) mesoLeg.style.display = 'none';
   if (_helpers.stackRightLegends) _helpers.stackRightLegends();
+  if (_helpers.updateMapAttribution) _helpers.updateMapAttribution();
   if (sectionBodyEl && sectionBodyEl.parentNode) sectionBodyEl.remove();
   sectionBodyEl = null;
   dataCache = {};

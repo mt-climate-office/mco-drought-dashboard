@@ -50,13 +50,15 @@
   <!-- html2canvas loaded on demand when user exports -->
 
 
-  <link rel="stylesheet" href="styles.css?v=feedback-batch">
+  <link rel="stylesheet" href="styles.css?v=ui-polish-6">
 </head>
 <body>
+<a href="#sidebar" class="skip-link">Skip to map controls</a>
+<h1 class="sr-only">Drought Data Dashboard</h1>
 
 <!-- Navbar -->
-<nav id="navbar">
-  <button id="hamburger" onclick="toggleSidebar()" title="Toggle sidebar">&#9776;</button>
+<nav id="navbar" aria-label="Main">
+  <button id="hamburger" type="button" onclick="toggleSidebar()" title="Toggle controls" aria-label="Toggle controls" aria-controls="sidebar">&#9776;</button>
   <div class="brand">
     <img src="logo/logo_full_v2.svg" class="brand-logo" alt="D³ — Drought Data Dashboard">
     <span class="beta-pill" tabindex="0" aria-describedby="beta-tip">BETA
@@ -68,64 +70,64 @@
   </div>
   <div id="nav-actions">
     <div id="export-wrap" class="nav-action-item" style="position:relative;padding:0;">
-      <button id="screenshot-btn" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:none;border:none;color:inherit;font-size:inherit;font-family:inherit;cursor:pointer;white-space:nowrap;" title="Export map as PNG">
+      <button id="screenshot-btn" type="button" class="nav-dd-btn" title="Export map as PNG">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
           <circle cx="12" cy="13" r="4"/>
         </svg>
         Export <svg width="8" height="5" viewBox="0 0 8 5" style="margin-left:2px;opacity:0.6"><path d="M0 0l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-      <div id="export-dropdown" style="display:none;position:fixed;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);z-index:2000;min-width:200px;padding:4px 0;">
-        <div style="padding:4px 14px 2px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);">Screenshot</div>
-        <button onclick="takeScreenshot(2); document.getElementById('export-dropdown').style.display='none';" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);">High-Res (2×) <span style="margin-left:auto;font-size:0.62rem;color:var(--text-dim);">presentations</span></button>
-        <button onclick="takeScreenshot(1); document.getElementById('export-dropdown').style.display='none';" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);">Standard (1×) <span style="margin-left:auto;font-size:0.62rem;color:var(--text-dim);">web &amp; email</span></button>
-        <div style="height:1px;background:var(--border);margin:4px 0;"></div>
-        <div style="padding:4px 14px 2px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);">Raster Data</div>
-        <button id="download-tiff-btn" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);">Download GeoTIFF</button>
-        <button id="download-lyrx-pack-btn" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);">Download ArcGIS Layer Pack (.lyrx)</button>
-        <div style="padding:2px 14px 4px;font-size:0.62rem;color:var(--text-dim);line-height:1.4;font-family:var(--font-display);">All variables, timescales, and reference periods.<br>Opens in ArcGIS Pro 3.x via VSICURL.<br>Values stay in sync with the latest data automatically.</div>
-        <button id="copy-cog-url-btn" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);">Copy COG URL (for GIS / R / Python)</button>
-        <div style="padding:2px 14px 8px;font-size:0.62rem;color:var(--text-dim);line-height:1.4;font-family:var(--font-display);">VSICURL path — paste into ArcGIS Pro or QGIS.<br>Use with R / Python (terra, rasterio, gdal).</div>
+      <div id="export-dropdown" class="nav-dd" style="display:none">
+        <div class="nav-dd-head">Screenshot</div>
+        <button onclick="takeScreenshot(2); document.getElementById('export-dropdown').style.display='none';" class="nav-dd-item">High-Res (2×) <span class="nav-dd-tag">presentations</span></button>
+        <button onclick="takeScreenshot(1); document.getElementById('export-dropdown').style.display='none';" class="nav-dd-item">Standard (1×) <span class="nav-dd-tag">web &amp; email</span></button>
+        <div class="nav-dd-rule"></div>
+        <div class="nav-dd-head">Raster Data</div>
+        <button id="download-tiff-btn" class="nav-dd-item">Download GeoTIFF</button>
+        <button id="download-lyrx-pack-btn" class="nav-dd-item">Download ArcGIS Layer Pack (.lyrx)</button>
+        <div class="nav-dd-note">All variables, timescales, and reference periods.<br>Opens in ArcGIS Pro 3.x via VSICURL.<br>Values stay in sync with the latest data automatically.</div>
+        <button id="copy-cog-url-btn" class="nav-dd-item">Copy COG URL (for GIS / R / Python)</button>
+        <div class="nav-dd-note">VSICURL path — paste into ArcGIS Pro or QGIS.<br>Use with R / Python (terra, rasterio, gdal).</div>
       </div>
     </div>
     <div id="resources-wrap" class="nav-action-item" style="position:relative;padding:0;">
-      <button id="resources-btn" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:none;border:none;color:inherit;font-size:inherit;font-family:inherit;cursor:pointer;white-space:nowrap;" title="Documentation, data archive, source code, tips, partners">
+      <button id="resources-btn" type="button" class="nav-dd-btn" title="Documentation, data archive, source code, tips, partners">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
           <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
         </svg>
         Resources <svg width="8" height="5" viewBox="0 0 8 5" style="margin-left:2px;opacity:0.6"><path d="M0 0l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-      <div id="resources-dropdown" style="display:none;position:fixed;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);z-index:2000;min-width:240px;padding:4px 0;">
-        <div style="padding:4px 14px 2px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);">Methods</div>
-        <a href="./methods.html" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">Gridded Drought Indices</a>
-        <a href="https://mt-climate-office.github.io/mco-GHCNd/methods.html" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">GHCNd Station Drought Indices</a>
-        <div style="height:1px;background:var(--border);margin:4px 0;"></div>
-        <div style="padding:4px 14px 2px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);">Data Archive</div>
-        <a href="https://data2.climate.umt.edu/gridmet/derived/conus_drought/" data-host-path="/gridmet/derived/conus_drought/" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">Drought Indices (gridMET)</a>
-        <a href="https://data2.climate.umt.edu/snodas/" data-host-path="/snodas/" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">Snowpack (SNODAS)</a>
-        <div style="height:1px;background:var(--border);margin:4px 0;"></div>
-        <div style="padding:4px 14px 2px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);">Source Code</div>
-        <a href="https://github.com/mt-climate-office/mco-drought-dashboard" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">Dashboard (Front End)</a>
-        <a href="https://github.com/mt-climate-office/mco-drought-conus" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">Data Pipeline (Back End)</a>
-        <a href="https://github.com/mt-climate-office/mco-GHCNd" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;white-space:nowrap;transition:var(--transition);">GHCNd Pipeline</a>
-        <div style="height:1px;background:var(--border);margin:4px 0;"></div>
-        <div style="padding:4px 14px 2px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);">Help</div>
-        <button id="resources-tips-link" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);text-align:left;" onclick="document.getElementById('resources-dropdown').style.display='none';document.getElementById('tips-modal-overlay').classList.add('active');">Tips &amp; Shortcuts</button>
-        <button id="resources-partners-link" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);cursor:pointer;white-space:nowrap;transition:var(--transition);text-align:left;" onclick="document.getElementById('resources-dropdown').style.display='none';document.getElementById('partners-modal-overlay').classList.add('active');">Partners &amp; Acknowledgments</button>
+      <div id="resources-dropdown" class="nav-dd" style="display:none">
+        <div class="nav-dd-head">Methods</div>
+        <a href="./methods.html" target="_blank" rel="noopener" class="nav-dd-item">Gridded Drought Indices</a>
+        <a href="https://mt-climate-office.github.io/mco-GHCNd/methods.html" target="_blank" rel="noopener" class="nav-dd-item">GHCNd Station Drought Indices</a>
+        <div class="nav-dd-rule"></div>
+        <div class="nav-dd-head">Data Archive</div>
+        <a href="https://data2.climate.umt.edu/gridmet/derived/conus_drought/" data-host-path="/gridmet/derived/conus_drought/" target="_blank" rel="noopener" class="nav-dd-item">Drought Indices (gridMET)</a>
+        <a href="https://data2.climate.umt.edu/snodas/" data-host-path="/snodas/" target="_blank" rel="noopener" class="nav-dd-item">Snowpack (SNODAS)</a>
+        <div class="nav-dd-rule"></div>
+        <div class="nav-dd-head">Source Code</div>
+        <a href="https://github.com/mt-climate-office/mco-drought-dashboard" target="_blank" rel="noopener" class="nav-dd-item">Dashboard (Front End)</a>
+        <a href="https://github.com/mt-climate-office/mco-drought-conus" target="_blank" rel="noopener" class="nav-dd-item">Data Pipeline (Back End)</a>
+        <a href="https://github.com/mt-climate-office/mco-GHCNd" target="_blank" rel="noopener" class="nav-dd-item">GHCNd Pipeline</a>
+        <div class="nav-dd-rule"></div>
+        <div class="nav-dd-head">Help</div>
+        <button id="resources-tips-link" class="nav-dd-item" onclick="document.getElementById('resources-dropdown').style.display='none';document.getElementById('tips-modal-overlay').classList.add('active');">Tips &amp; Shortcuts</button>
+        <button id="resources-partners-link" class="nav-dd-item" onclick="document.getElementById('resources-dropdown').style.display='none';document.getElementById('partners-modal-overlay').classList.add('active');">Partners &amp; Acknowledgments</button>
       </div>
     </div>
     <div id="report-wrap" class="nav-action-item" style="position:relative;padding:0;">
-      <button id="report-btn" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:none;border:none;color:inherit;font-size:inherit;font-family:inherit;cursor:pointer;white-space:nowrap;" title="Report a drought impact">
+      <button id="report-btn" type="button" class="nav-dd-btn" title="Report a drought impact">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
         </svg>
         Report Impact <svg width="8" height="5" viewBox="0 0 8 5" style="margin-left:2px;opacity:0.6"><path d="M0 0l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-      <div id="report-dropdown" style="display:none;position:fixed;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);z-index:2000;width:200px;max-width:calc(100vw - 16px);padding:4px 0;">
-        <div style="padding:6px 14px 4px;font-size:0.62rem;color:var(--text-dim);line-height:1.4;font-family:var(--font-display);">Submit a drought impact report<br>via the <strong style="color:var(--text-secondary);">NDMC CMOR</strong> program.</div>
-        <a href="https://survey123.arcgis.com/share/850f937a1956425dab70cf3a79c64e8b" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;transition:var(--transition);">CMOR Survey (ArcGIS)</a>
-        <a href="https://droughtimpacts.unl.edu/tools/conditionmonitoringobservations.aspx" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:none;border:none;color:var(--text-secondary);font-size:0.78rem;font-family:var(--font-display);text-decoration:none;transition:var(--transition);">CMOR Tool (NDMC)</a>
+      <div id="report-dropdown" class="nav-dd" style="display:none">
+        <div class="nav-dd-note">Submit a drought impact report<br>via the <strong style="color:var(--text-secondary);">NDMC CMOR</strong> program.</div>
+        <a href="https://survey123.arcgis.com/share/850f937a1956425dab70cf3a79c64e8b" target="_blank" rel="noopener" class="nav-dd-item">CMOR Survey (ArcGIS)</a>
+        <a href="https://droughtimpacts.unl.edu/tools/conditionmonitoringobservations.aspx" target="_blank" rel="noopener" class="nav-dd-item">CMOR Tool (NDMC)</a>
       </div>
     </div>
     <button id="feedback-btn" class="nav-action-item" title="Submit feedback or report a bug" onclick="document.getElementById('feedback-modal-overlay').classList.add('active')">
@@ -144,7 +146,7 @@
     </button>
   </div>
   <div id="nav-more-wrap">
-    <button id="nav-more-btn" title="More actions">
+    <button id="nav-more-btn" type="button" title="More actions" aria-label="More actions" aria-expanded="false" aria-controls="nav-more-dropdown">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
         <circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
       </svg>
@@ -160,13 +162,13 @@
 </nav>
 
 <!-- Sidebar collapse tab -->
-<button id="collapse-btn" onclick="toggleSidebar()" title="Toggle sidebar">&#9664;</button>
+<button id="collapse-btn" type="button" onclick="toggleSidebar()" title="Hide controls" aria-label="Hide controls" aria-controls="sidebar" aria-expanded="true">&#9664;</button>
 
 <!-- App shell -->
 <div id="shell">
 
   <!-- Sidebar -->
-  <div id="sidebar">
+  <div id="sidebar" role="region" aria-label="Map controls" tabindex="-1">
     <div class="sidebar-inner">
 
       <!-- Data Layer — section index 0 -->
@@ -211,9 +213,10 @@
         </select>
 
         <!-- Custom dropdown (populated by JS) -->
-        <div class="custom-select" id="custom-var-select" tabindex="0">
-          <button type="button" class="cs-trigger" aria-label="Select data layer">
-            <span class="cs-label">Standardized Precipitation Index (SPI)</span>
+        <div class="custom-select" id="custom-var-select">
+          <button type="button" class="cs-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="sr-only">Data layer:</span>
+            <span class="cs-label">SPI — Standardized Precipitation Index</span>
             <svg class="cs-chevron" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
@@ -259,7 +262,7 @@
         <div style="margin-top:10px;font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);margin-bottom:4px;">Layer Opacity</div>
         <div id="opacity-row">
           <input id="opacity-slider" type="range" min="0" max="1" step="0.05" value="0.9" aria-label="Layer opacity">
-          <span id="opacity-val">0.9</span>
+          <span id="opacity-val">90%</span>
         </div>
         <div id="data-valid-date" style="margin-top:10px;padding:6px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.75rem;color:var(--text-secondary);font-family:var(--font-display);display:flex;align-items:center;">
           <span style="flex:1;">Data valid: <span id="data-valid-date-text" style="font-weight:600;color:var(--text-primary);">Loading...</span></span>
@@ -343,15 +346,15 @@
         <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;">
           Select drought indices and timescales to composite. Median or mean is computed per pixel across selected layers.
         </div>
-        <div id="conv-header" style="display:flex;align-items:center;gap:4px;margin-bottom:4px;">
-          <div style="flex:1;font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);">Index</div>
-          <div style="flex:1;font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);">Time</div>
-          <div class="conv-wt-col" style="display:none;width:46px;font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);text-align:center;">Weight</div>
-          <div style="width:22px;"></div>
+        <div id="conv-header">
+          <div class="conv-col-var">Index</div>
+          <div class="conv-col-ts">Time</div>
+          <div class="conv-col-wt conv-wt-col" style="display:none">Weight</div>
+          <div class="conv-col-x"></div>
         </div>
-        <div id="conv-layers" style="max-height:200px;overflow-y:auto;overflow-x:hidden;"></div>
+        <div id="conv-layers"></div>
         <button id="conv-add-btn" type="button" style="width:100%;margin-top:6px;padding:6px;background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.75rem;cursor:pointer;font-family:var(--font-display);">+ Add Layer</button>
-        <select id="conv-preset" style="width:100%;margin-top:4px;padding:8px 10px;background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.82rem;cursor:pointer;font-family:var(--font-display);">
+        <select id="conv-preset" aria-label="Add all indices at one timescale" style="width:100%;margin-top:4px;padding:8px 10px;background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.82rem;cursor:pointer;font-family:var(--font-display);">
           <option value="">Add all indices at...</option>
           <option value="15d">All indices — 15d</option>
           <option value="30d">All indices — 30d</option>
@@ -365,7 +368,7 @@
           <option value="wy">All indices — Water Year</option>
           <option value="ytd">All indices — Year to Date</option>
         </select>
-        <select id="conv-var-preset" style="width:100%;margin-top:4px;padding:8px 10px;background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.82rem;cursor:pointer;font-family:var(--font-display);">
+        <select id="conv-var-preset" aria-label="Add all timescales for one index" style="width:100%;margin-top:4px;padding:8px 10px;background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.82rem;cursor:pointer;font-family:var(--font-display);">
           <option value="">Add all timescales for...</option>
           <option value="spi">SPI — all timescales</option>
           <option value="spei">SPEI — all timescales</option>
@@ -404,7 +407,7 @@
       <div class="section-body sec-collapsed" id="sec-overlays">
         <label class="custom-check" id="usdm-row">
           <input type="checkbox" id="usdm-chk">
-          U.S. Drought Monitor
+          U.S. Drought Monitor <span class="info-tip" tabindex="0" data-tip="usdm" style="font-size:0.7rem;">&#9432;</span>
         </label>
         <!-- USDM inline controls (shown when USDM is active) -->
         <div id="usdm-inline" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-elevated);">
@@ -426,14 +429,14 @@
             <div style="font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);margin-bottom:2px;">Opacity</div>
             <div style="display:flex;align-items:center;gap:8px;">
               <input id="usdm-opacity-slider" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="USDM opacity" style="flex:1;-webkit-appearance:none;appearance:none;height:4px;background:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--fill,55%),var(--border) var(--fill,55%),var(--border) 100%);border-radius:2px;cursor:pointer;outline:none;">
-              <span id="usdm-opacity-val" style="font-size:0.78rem;color:var(--text-body);min-width:36px;text-align:right;font-family:var(--font-mono);">0.55</span>
+              <span id="usdm-opacity-val" style="font-size:0.78rem;color:var(--text-body);min-width:36px;text-align:right;font-family:var(--font-mono);">55%</span>
             </div>
           </div>
           <button id="usdm-remove-btn" type="button" style="width:100%;margin-top:8px;padding:6px;background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.75rem;cursor:pointer;font-family:var(--font-display);">Remove USDM Overlay</button>
         </div>
         <div class="ov-rule"></div>
         <div class="ov-row" id="states-row">
-          <div class="ov-label">State</div>
+          <div class="ov-label"><span class="ov-term" data-term="state" tabindex="0">State</span></div>
           <div class="depth-strip ov-seg" data-ov-type="state">
             <button type="button" class="depth-btn" data-mode="off">Off</button>
             <button type="button" class="depth-btn active" data-mode="outline">Outline</button>
@@ -444,7 +447,7 @@
         </div>
         <div class="ov-rule"></div>
         <div class="ov-row" id="counties-row">
-          <div class="ov-label">County</div>
+          <div class="ov-label"><span class="ov-term" data-term="county" tabindex="0">County</span></div>
           <div class="depth-strip ov-seg" data-ov-type="county">
             <button type="button" class="depth-btn" data-mode="off">Off</button>
             <button type="button" class="depth-btn active" data-mode="outline">Outline</button>
@@ -455,7 +458,7 @@
         </div>
         <div class="ov-rule"></div>
         <div class="ov-row" id="tribal-row">
-          <div class="ov-label">Tribal</div>
+          <div class="ov-label"><span class="ov-term" data-term="tribal" tabindex="0">Tribal</span></div>
           <div class="depth-strip ov-seg" data-ov-type="tribal">
             <button type="button" class="depth-btn active" data-mode="off">Off</button>
             <button type="button" class="depth-btn" data-mode="outline">Outline</button>
@@ -465,10 +468,21 @@
           <input type="checkbox" id="tribal-avg-chk" hidden>
         </div>
         <div class="ov-rule"></div>
+        <div class="ov-row" id="psa-row">
+          <div class="ov-label"><span class="ov-term" data-term="psa" tabindex="0">Fire PSA</span></div>
+          <div class="depth-strip ov-seg" data-ov-type="psa">
+            <button type="button" class="depth-btn active" data-mode="off">Off</button>
+            <button type="button" class="depth-btn" data-mode="outline">Outline</button>
+            <button type="button" class="depth-btn" data-mode="median">Median</button>
+          </div>
+          <input type="checkbox" id="psa-chk" hidden>
+          <input type="checkbox" id="psa-avg-chk" hidden>
+        </div>
+        <div class="ov-rule"></div>
         <div class="ov-row ov-row-stack" id="huc-row" style="gap:10px;">
           <div class="ov-row-line" style="gap:12px;">
-            <div class="ov-label">Watershed</div>
-            <select id="huc-level" style="flex:1;padding:4px 6px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.75rem;font-family:var(--font-display);">
+            <div class="ov-label"><span class="ov-term" data-term="huc" tabindex="0">Watershed</span></div>
+            <select id="huc-level" aria-label="Watershed (HUC) level" style="flex:1;padding:4px 6px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.75rem;font-family:var(--font-display);">
               <option value="2" selected>HUC2 (Region)</option>
               <option value="4">HUC4 (Subregion)</option>
               <option value="6">HUC6 (Basin)</option>
@@ -581,7 +595,7 @@
         <a href="https://ngp-ridr.org/" target="_blank" rel="noopener" title="NGP RIDR">
           <img src="logo/ridr_logo.webp" alt="NGP RIDR">
         </a>
-        <a href="https://www.drought.gov/" target="_blank" rel="noopener" title="ISIS">
+        <a href="https://www.drought.gov/" target="_blank" rel="noopener" title="NIDIS — Drought.gov">
           <img src="logo/nidis_logo.webp" alt="NIDIS">
         </a>
         <a href="https://drought.mt.gov/" target="_blank" rel="noopener" title="Montana DNRC — Drought">
@@ -601,6 +615,9 @@
   <div id="map">
     <!-- On-map data attribution (sits to the right of the OL scale bar) -->
     <div id="map-attribution"></div>
+    <button type="button" id="rank-btn" hidden></button>
+    <!-- Transient notices (new regional data, location errors) -->
+    <div id="map-toasts" role="status" aria-live="polite"></div>
   </div>
 
   <!-- Map skeleton (removed on first layer load) -->
@@ -617,24 +634,28 @@
     <button type="button" class="overlay-panel-close" aria-label="Close overlays panel">&times;</button>
   </div>
   <div class="overlay-panel-body">
-    <button type="button" class="ov-row-btn" data-ov="usdm">
+    <button type="button" class="ov-row-btn" data-ov="usdm" title="Weekly national drought map, D0 to D4 (NDMC, USDA, NOAA)">
       <span class="ov-name">U.S. Drought Monitor</span>
       <span class="ov-pill">Off</span>
     </button>
     <div class="overlay-panel-divider"></div>
-    <button type="button" class="ov-row-btn" data-ov="state">
+    <button type="button" class="ov-row-btn" data-ov="state" title="State boundaries (U.S. Census Bureau)">
       <span class="ov-name">State Boundaries</span>
       <span class="ov-pill">Off</span>
     </button>
-    <button type="button" class="ov-row-btn" data-ov="county">
+    <button type="button" class="ov-row-btn" data-ov="county" title="County boundaries (U.S. Census Bureau)">
       <span class="ov-name">County Boundaries</span>
       <span class="ov-pill">Off</span>
     </button>
-    <button type="button" class="ov-row-btn" data-ov="tribal">
-      <span class="ov-name">Tribal Boundaries</span>
+    <button type="button" class="ov-row-btn" data-ov="tribal" title="Lands of sovereign Tribal Nations: reservations and tribal statistical areas, as mapped by the U.S. Census Bureau">
+      <span class="ov-name">Tribal Nations</span>
       <span class="ov-pill">Off</span>
     </button>
-    <button type="button" class="ov-row-btn" data-ov="huc">
+    <button type="button" class="ov-row-btn" data-ov="psa" title="Regions wildland fire agencies use for the 7-day and seasonal significant fire potential outlooks (NIFC)">
+      <span class="ov-name">Fire Predictive Service Areas</span>
+      <span class="ov-pill">Off</span>
+    </button>
+    <button type="button" class="ov-row-btn" data-ov="huc" title="Drainage areas by hydrologic unit code (USGS Watershed Boundary Dataset)">
       <span class="ov-name">Watersheds (HUC)</span>
       <span class="ov-pill">Off</span>
     </button>
@@ -642,6 +663,23 @@
   <div class="overlay-panel-footer">
     <a href="#" id="overlay-panel-advanced">Advanced overlay controls &rarr;</a>
   </div>
+</div>
+
+<!-- Ranked list of areas, opened from #rank-btn while a Median overlay is on -->
+<div id="rank-panel" role="dialog" aria-labelledby="rank-title" hidden>
+  <div id="rank-head">
+    <div><h2 id="rank-title"></h2><div id="rank-sub"></div></div>
+    <button type="button" id="rank-close" aria-label="Close ranking">&times;</button>
+  </div>
+  <div id="rank-tools">
+    <div class="depth-strip">
+      <button type="button" class="depth-btn" id="rank-sort-a"></button>
+      <button type="button" class="depth-btn" id="rank-sort-b"></button>
+    </div>
+    <input type="search" id="rank-search" placeholder="Find an area" aria-label="Find an area">
+  </div>
+  <ol id="rank-list"></ol>
+  <div id="rank-foot"><span id="rank-count" role="status"></span><button type="button" id="rank-csv">Download CSV</button></div>
 </div>
 
 <!-- Spinner -->
@@ -704,6 +742,9 @@
   <div class="sf-leg-row"><span class="sf-swatch meso-circle" style="background:#325CFE"></span>Severely Wet</div>
   <div class="sf-leg-row"><span class="sf-swatch meso-circle" style="background:#4030E3"></span>Extremely Wet</div>
   <div class="sf-leg-row"><span class="sf-swatch meso-circle" style="background:#303B83"></span>Exceptionally Wet</div>
+  <div class="legend-note-rule"></div>
+  <div class="sf-leg-row"><span class="sf-swatch meso-circle no-ramp" style="background:#808080"></span>Frozen soil</div>
+  <div class="sf-leg-row"><span class="sf-swatch meso-circle no-ramp" style="background:#000000"></span>Anomaly not available</div>
 </div>
 
 <!-- USDM legend -->
@@ -750,11 +791,21 @@
       <div id="flow-panel-title"></div>
       <div id="flow-panel-sub"></div>
     </div>
-    <button id="flow-panel-close" aria-label="Close panel">&times;</button>
+    <button id="flow-panel-close" type="button" aria-label="Close panel">&times;</button>
   </div>
   <div id="flow-panel-content"></div>
   <div id="flow-panel-resize-left"></div>
   <div id="flow-panel-resize"></div>
+</div>
+
+<!-- Full-screen plot viewer (phones) — opened by tapping a plot in the flow panel -->
+<div id="plot-viewer" role="dialog" aria-modal="true" aria-labelledby="plot-viewer-title" hidden>
+  <div id="plot-viewer-bar">
+    <div id="plot-viewer-title"></div>
+    <button type="button" id="plot-viewer-fit">Fit</button>
+    <button type="button" id="plot-viewer-close" aria-label="Close plot">&times;</button>
+  </div>
+  <div id="plot-viewer-scroll" tabindex="0" aria-label="Plot, scroll to pan"></div>
 </div>
 
 <!-- Mobile sidebar backdrop -->
@@ -1366,7 +1417,7 @@ function getVisibleRange() {
       if (!data || data.length === 0) continue;
       const raw = data[0];
       if (raw === -9999 || raw === 0 || raw === undefined) continue;
-      const scaled = raw * 0.01 * unitFactor;
+      const scaled = raw * (cfg.rawScale || 0.01) * unitFactor;
       if (scaled < mn) mn = scaled;
       if (scaled > mx) mx = scaled;
       count++;
@@ -1383,6 +1434,16 @@ function getRangeOverride() {
   if (minVal === "" && maxVal === "") return null;
   return { min: minVal !== "" ? parseFloat(minVal) : null,
            max: maxVal !== "" ? parseFloat(maxVal) : null };
+}
+
+// The range the map is actually coloured with: manual values first, then the
+// auto-scaled ones. Everything that colours or labels values must use this;
+// sampling the viewport again gives a different answer after a pan or zoom.
+function getAppliedRange() {
+  const ov = getRangeOverride(), cfg = VAR_CONFIG[activeVar];
+  if (!cfg || !cfg.dynamic || !lastAppliedRange) return ov;
+  return { min: ov && ov.min != null ? ov.min : lastAppliedRange.min,
+           max: ov && ov.max != null ? ov.max : lastAppliedRange.max };
 }
 
 /* Symmetrize a {min, max} range for diverging variable types */
@@ -1493,7 +1554,7 @@ let cogSource = null;
 // Popup overlay for queries
 const popupEl = document.createElement('div');
 popupEl.className = 'ol-popup query-popup';
-popupEl.innerHTML = '<a href="#" class="ol-popup-closer">&times;</a><div class="ol-popup-content"></div>';
+popupEl.innerHTML = '<a href="#" class="ol-popup-closer" role="button" aria-label="Close popup">&times;</a><div class="ol-popup-content"></div>';
 const popupOverlay = new ol.Overlay({
   element: popupEl,
   autoPan: { animation: { duration: 250 } },
@@ -1551,16 +1612,15 @@ document.getElementById('map').classList.add('basemap-grey');
 (function() {
   const locBtn = document.createElement('button');
   locBtn.title = 'Find my location';
+  locBtn.setAttribute('aria-label', 'Find my location');
   locBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>';
   locBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;width:30px;height:30px;font-size:16px;cursor:pointer;background:#fff;border:none;border-radius:2px;';
   const locContainer = document.createElement('div');
-  locContainer.className = 'ol-control ol-unselectable';
   locContainer.className = 'ol-control ol-unselectable loc-control';
-  locContainer.style.cssText = 'top:0.5em;right:0.5em;left:auto;bottom:auto;';
   locContainer.appendChild(locBtn);
   let locMarkerLayer = null;
   locBtn.addEventListener('click', function() {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) { showMapToast({ title: 'Location unavailable', body: 'This browser does not support location.' }); return; }
     navigator.geolocation.getCurrentPosition(function(pos) {
       const coord = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude]);
       map.getView().animate({ center: coord, zoom: 8, duration: 500 });
@@ -1578,6 +1638,11 @@ document.getElementById('map').classList.add('basemap-grey');
         zIndex: 100
       });
       map.addLayer(locMarkerLayer);
+    }, function(err) {
+      showMapToast({
+        title: 'Location unavailable',
+        body: err && err.code === 1 ? 'Allow location access in your browser, then try again.' : 'Your location could not be determined.'
+      });
     });
   });
   map.addControl(new ol.control.Control({ element: locContainer }));
@@ -1591,25 +1656,28 @@ function showLegendEl(el) {
   stackRightLegends();
 }
 (function() {
-  let legendsVisible = true;
+  // Must mirror legendsHidden: on phones the dock starts hidden, and a stale
+  // "visible" flag made the first tap a no-op.
+  let legendsVisible = !legendsHidden;
   const eyeOpen = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   const eyeClosed = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
   const togBtn = document.createElement('button');
-  togBtn.title = 'Hide legends';
-  togBtn.innerHTML = eyeOpen;
   togBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;width:30px;height:30px;cursor:pointer;background:#fff;border:none;border-radius:2px;';
   const togContainer = document.createElement('div');
   togContainer.className = 'ol-control ol-unselectable legend-toggle-control';
-  togContainer.style.cssText = 'top:2.8em;right:0.5em;left:auto;bottom:auto;';
   togContainer.appendChild(togBtn);
   togBtn.addEventListener('click', function() {
     legendsVisible = !legendsVisible;
     legendsHidden = !legendsVisible;
     stackRightLegends();   // shows/hides the whole dock
-    togBtn.innerHTML = legendsVisible ? eyeOpen : eyeClosed;
-    togBtn.style.opacity = legendsVisible ? '1' : '0.5';
-    togBtn.title = legendsVisible ? 'Hide legends' : 'Show legends';
+    syncButton();
   });
+  function syncButton() {
+    togBtn.innerHTML = legendsVisible ? eyeOpen : eyeClosed;
+    togBtn.title = legendsVisible ? 'Hide legends' : 'Show legends';
+    togBtn.setAttribute('aria-label', togBtn.title);
+  }
+  syncButton();
   map.addControl(new ol.control.Control({ element: togContainer }));
 })();
 
@@ -1636,7 +1704,10 @@ function showLegendEl(el) {
     const el = document.getElementById(id);
     if (!el) return;
     const spec = SPECS[id];
-    const colors = Array.prototype.map.call(el.querySelectorAll('.sf-swatch'), function(s) {
+    el.tabIndex = 0;
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', spec.name + ' legend. Press Enter for details.');
+    const colors = Array.prototype.map.call(el.querySelectorAll('.sf-swatch:not(.no-ramp)'), function(s) {
       return s.style.backgroundColor || '#888';
     });
     // Move existing content into a hidden detail block.
@@ -1669,8 +1740,25 @@ function showLegendEl(el) {
     if (!mod || mod.parentNode.id !== 'legend-dock-body') return;
     const wasOpen = mod.classList.contains('open');
     closeAll();
-    if (!wasOpen) mod.classList.add('open');
+    if (!wasOpen) { mod.classList.add('open'); placeDetail(mod); }
   });
+  dock.addEventListener('keydown', function(e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.legend-mod, .map-legend')) { e.preventDefault(); e.target.click(); }
+  });
+  // Open upward by default; flip below when the dock was dragged near the top,
+  // and nudge left when the popover would run off the right edge.
+  function placeDetail(mod) {
+    const detail = mod.querySelector('.legmod-detail');
+    if (!detail) return;
+    detail.classList.remove('below');
+    detail.style.left = '';
+    const mapRect = document.getElementById('map').getBoundingClientRect();
+    let r = detail.getBoundingClientRect();
+    if (r.top < mapRect.top + 4) detail.classList.add('below');
+    r = detail.getBoundingClientRect();
+    const over = r.right - (window.innerWidth - 8);
+    if (over > 0) detail.style.left = (-1 - over) + 'px';
+  }
   document.addEventListener('click', function(e) { if (!dock.contains(e.target)) closeAll(); });
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeAll(); });
 })();
@@ -1688,6 +1776,7 @@ function renderTimescaleStrip(varKey) {
   const strip = document.getElementById("timescale-strip");
   strip.innerHTML = "";
   const cfg = VAR_CONFIG[varKey] || {};
+  strip.classList.toggle("ts-std", !cfg.smTimescales);
 
   if (cfg.smTimescales) {
     cfg.smTimescales.forEach(opt => {
@@ -1848,9 +1937,11 @@ document.querySelectorAll(".period-btn[data-period]").forEach(btn => {
    ════════════════════════════════════════════════════════════════ */
 let customMapView = false;
 let _programmaticMove = false;
+let _zoomToStateId = 0;
 function zoomToState(code) {
   customMapView = false;
   _programmaticMove = true;
+  const zoomId = ++_zoomToStateId;
   let extent;
   if (code && code.startsWith("AIANNH:") && tribalBounds[code]) {
     extent = tribalBounds[code]; // [minLon, minLat, maxLon, maxLat]
@@ -1862,17 +1953,22 @@ function zoomToState(code) {
   }
   map.getView().fit(
     ol.proj.transformExtent(extent, 'EPSG:4326', 'EPSG:3857'),
-    { padding: [20, 20, 20, 20], duration: 500 }
+    { padding: [20, 20, 20, 20], duration: 500, callback: function() {
+      // After the final moveend, and only if no newer zoom has started.
+      setTimeout(function() { if (zoomId === _zoomToStateId) _programmaticMove = false; }, 150);
+    } }
   );
-  setTimeout(function() { _programmaticMove = false; }, 600);
 }
 map.on('moveend', function() {
-  if (!_programmaticMove) customMapView = true;
+  const byUser = !_programmaticMove;
+  if (byUser) customMapView = true;
 
   // Debounced auto-plugin detection
   clearTimeout(_moveEndTimer);
   _moveEndTimer = setTimeout(function() {
-    if (_programmaticMove) return;
+    // Only the user's own pan or zoom may switch states. Zooming to Idaho also
+    // shows part of Montana, and must not turn the selection into Montana.
+    if (!byUser || _programmaticMove) return;
 
     var matchedState = checkViewportStateOverlap();
 
@@ -1893,23 +1989,6 @@ map.on('moveend', function() {
         handleStatePlugin(matchedState);
         renderRegionalPartners();
         saveState();
-        if (isMobileView() && !sidebarOpen) toggleSidebar();
-        // Show notification toast next to the plugin section
-        var stateName = opt ? opt.textContent : matchedState;
-        setTimeout(function() {
-          var pluginLabel = document.querySelector('[data-sec="sec-mt-soil"]');
-          if (!pluginLabel) return;
-          var toast = document.createElement('div');
-          toast.id = 'plugin-toast';
-          toast.innerHTML = '<strong>' + stateName + ' data available</strong><br><span style="font-size:0.65rem;opacity:0.8;">Enhanced station data loaded</span>';
-          var rect = pluginLabel.getBoundingClientRect();
-          var sidebar = document.getElementById('sidebar');
-          var sidebarRight = sidebar ? sidebar.getBoundingClientRect().right : 290;
-          toast.style.cssText = 'position:fixed;top:' + rect.top + 'px;left:' + (sidebarRight + 8) + 'px;background:var(--accent);color:var(--text-on-accent);padding:8px 14px;border-radius:var(--radius-md);font-size:0.72rem;font-family:var(--font-display);font-weight:500;z-index:9999;box-shadow:var(--shadow-lg);animation:hint-fade-in 0.4s ease;cursor:pointer;white-space:nowrap;';
-          toast.addEventListener('click', function() { fadeOutHint(toast); });
-          document.body.appendChild(toast);
-          setTimeout(function() { fadeOutHint(toast); }, 4000);
-        }, 200);
       }
     } else {
       _userDismissedPlugin = null;
@@ -1946,20 +2025,98 @@ function resolvePluginCodeForZoom(code) {
   return code;
 }
 
+/* ── Map toast ────────────────────────────────────────────────────
+   Small notice over the map. Never moves the map, sidebar, or focus.
+   One per id at a time; auto-dismisses, pausing while hovered/focused. */
+const TOAST_MS = 9000;
+function hideMapToast(id) {
+  const el = document.querySelector('.map-toast[data-toast="' + (id || 'default') + '"]');
+  if (el) fadeOutHint(el);
+}
+function showMapToast(opts) {
+  const region = document.getElementById('map-toasts');
+  if (!region) return;
+  const id = opts.id || 'default';
+  region.querySelectorAll('[data-toast="' + id + '"]').forEach(function(old) { old.remove(); });
+  // First-visit hints share this corner on phones; the notice takes over.
+  ['sidebar-hint', 'legend-hint', 'loc-hint'].forEach(function(h) { const n = document.getElementById(h); if (n) n.remove(); });
+  const el = document.createElement('div');
+  el.className = 'map-toast';
+  el.dataset.toast = id;
+  const text = document.createElement('div');
+  text.className = 'map-toast-text';
+  const title = document.createElement('strong');
+  title.textContent = opts.title;
+  const body = document.createElement('span');
+  body.textContent = opts.body || '';
+  text.append(title, body);
+  el.appendChild(text);
+  if (opts.actionLabel) {
+    const act = document.createElement('button');
+    act.type = 'button';
+    act.className = 'map-toast-action';
+    act.textContent = opts.actionLabel;
+    act.addEventListener('click', function() { fadeOutHint(el); opts.onAction(); });
+    el.appendChild(act);
+  }
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'map-toast-close';
+  close.setAttribute('aria-label', 'Dismiss');
+  close.innerHTML = '&times;';
+  close.addEventListener('click', function() { fadeOutHint(el); });
+  el.appendChild(close);
+  region.appendChild(el);
+  let timer;
+  function arm() { clearTimeout(timer); timer = setTimeout(function() { fadeOutHint(el); }, TOAST_MS); }
+  function hold() { clearTimeout(timer); }
+  el.addEventListener('mouseenter', hold);
+  el.addEventListener('mouseleave', arm);
+  el.addEventListener('focusin', hold);
+  el.addEventListener('focusout', arm);
+  arm();
+}
+
+// Open the sidebar if needed, expand a section, scroll to it (or to a sub-block
+// inside it) and pulse it. Only call this from an explicit user action.
+function revealSection(secId, targetSel) {
+  const wasClosed = !sidebarOpen;
+  if (wasClosed) toggleSidebar();
+  const label = document.querySelector('.section-label[data-sec="' + secId + '"]');
+  const body = document.getElementById(secId);
+  const scroller = document.querySelector('.sidebar-inner');
+  if (!label || !body || !scroller) return;
+  label.classList.remove('sec-collapsed');
+  body.classList.remove('sec-collapsed');
+  // Let the expand (and sidebar slide) finish so positions are final.
+  setTimeout(function() {
+    const target = (targetSel && document.querySelector(targetSel)) || label;
+    const top = scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
+    scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    if (targetSel) {
+      target.classList.add('plugin-highlight');
+      setTimeout(function() { target.classList.remove('plugin-highlight'); }, 3200);
+    }
+  }, 280);
+}
+
 // State plugin loader — activates/deactivates plugins when zoom state changes
 async function handleStatePlugin(rawCode) {
   const newCode = resolvePluginCodeForZoom(rawCode);
   if (_activePlugin && _activePluginCode !== newCode) {
     _activePlugin.deactivate(map, document.querySelector('.sidebar-inner'));
+    hideMapToast('plugin');
     _activePlugin = null;
     _activePluginCode = null;
   }
   if (newCode && STATE_PLUGINS[newCode] && _activePluginCode !== newCode) {
     try {
       const mod = await import(STATE_PLUGINS[newCode] + '?v=' + Date.now());
+      // The user may have moved on (or another call won) while the module loaded.
+      if (resolvePluginCodeForZoom(activeZoomState) !== newCode || _activePluginCode === newCode) return;
       _activePlugin = mod;
       _activePluginCode = newCode;
-      mod.activate(map, document.querySelector('.sidebar-inner'), { showSpinner, hideSpinner, ensureLayerStack, stackRightLegends, removePlugin: function() {
+      mod.activate(map, document.querySelector('.sidebar-inner'), { showSpinner, hideSpinner, ensureLayerStack, stackRightLegends, updateMapAttribution, bindInfoTip, removePlugin: function() {
         _userDismissedPlugin = _activePluginCode;
         _autoActivatedPlugin = false;
         activeZoomState = '';
@@ -1968,6 +2125,17 @@ async function handleStatePlugin(rawCode) {
         renderRegionalPartners();
         saveState();
       }});
+      // Tell the user what's new and leave the sidebar exactly where it was;
+      // "Show me" is the only thing that takes them there.
+      if (mod.notice) {
+        showMapToast({
+          id: 'plugin',
+          title: mod.notice.title,
+          body: mod.notice.body,
+          actionLabel: 'Show me',
+          onAction: function() { revealSection(mod.notice.section, mod.notice.target); }
+        });
+      }
     } catch (e) { console.error('Plugin ' + newCode + ' failed:', e); }
   }
 }
@@ -2145,7 +2313,7 @@ document.getElementById("var-select").addEventListener("change", function() {
   const prLabel = document.querySelector(".section-label[data-sec='sec-period']");
   const prBody  = document.getElementById("sec-period");
 
-  if (activeVar === "snodas-swe") {
+  if (VAR_CONFIG[activeVar].isSnodas) {
     // Hide timescale and period for SNODAS (single static layer)
     tsLabel.style.display = "none";
     tsBody.style.display  = "none";
@@ -2269,10 +2437,10 @@ const opacityVal    = document.getElementById("opacity-val");
 
 opacitySlider.addEventListener("input", function() {
   const v = parseFloat(this.value);
-  opacityVal.textContent = v.toFixed(2);
+  opacityVal.textContent = Math.round(v * 100) + '%';
   opacitySlider.style.setProperty('--fill', (v * 100) + '%');
   // Don't apply to raster when zonal averages are hiding it
-  var zonalActive = countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive;
+  var zonalActive = anyZonalAvgActive();
   if (convActive && convCogLayer) {
     if (!zonalActive) convCogLayer.setOpacity(v);
   } else if (activeVar === "hhp" && hhpLayer) {
@@ -2292,7 +2460,7 @@ const usdmOpacityVal    = document.getElementById("usdm-opacity-val");
 
 usdmOpacitySlider.addEventListener("input", function() {
   usdmOpacity = parseFloat(this.value);
-  usdmOpacityVal.textContent = usdmOpacity.toFixed(2);
+  usdmOpacityVal.textContent = Math.round(usdmOpacity * 100) + '%';
   usdmOpacitySlider.style.setProperty('--fill', (usdmOpacity * 100) + '%');
   rebuildUsdmStyleCache();
   if (usdmLayer && map.getLayers().getArray().includes(usdmLayer)) {
@@ -2484,18 +2652,26 @@ let stateAvgActive = false;
 let stateAvgLayer = null;
 let tribalAvgActive = false;
 let tribalAvgLayer = null;
+let psaAvgActive = false;
+let psaAvgLayer = null;
+
+function anyZonalAvgActive() {
+  return countyAvgActive || stateAvgActive || tribalAvgActive || psaAvgActive || hucAvgActive;
+}
 
 function clearZonalAvg(type) {
+  scheduleRankRefresh();
   if (type === 'county') { countyAvgActive = false; if (countyAvgLayer) { map.removeLayer(countyAvgLayer); countyAvgLayer = null; } }
   if (type === 'state') { stateAvgActive = false; if (stateAvgLayer) { map.removeLayer(stateAvgLayer); stateAvgLayer = null; } }
   if (type === 'tribal') { tribalAvgActive = false; if (tribalAvgLayer) { map.removeLayer(tribalAvgLayer); tribalAvgLayer = null; } }
+  if (type === 'psa') { psaAvgActive = false; if (psaAvgLayer) { map.removeLayer(psaAvgLayer); psaAvgLayer = null; } }
   if (type === 'huc') { hucAvgActive = false; if (hucAvgLayer) { map.removeLayer(hucAvgLayer); hucAvgLayer = null; } }
 }
-function clearAllZonalAvg() { clearZonalAvg('county'); clearZonalAvg('state'); clearZonalAvg('tribal'); clearZonalAvg('huc'); }
+function clearAllZonalAvg() { clearZonalAvg('county'); clearZonalAvg('state'); clearZonalAvg('tribal'); clearZonalAvg('psa'); clearZonalAvg('huc'); }
 function clearCountyAverages() { clearZonalAvg('county'); }
 
 /* Full-raster cache for zonal aggregation. Keyed by URL so repeat calls
-   across zonal types (county/state/tribal/huc) only fetch once.
+   across zonal types (county/state/tribal/psa/huc) only fetch once.
    For convergence, compositeData lives on convCogLayer — no cache needed. */
 const _zonalRasterCache = new Map();
 async function loadZonalRaster(url, useZstd) {
@@ -2553,8 +2729,13 @@ async function getCurrentZonalRaster() {
 /* Per-type generation counter guards against stale async completions
    when the user changes layers faster than a compute can finish.
    _zonalInFlight drives a shared spinner. */
-const _zonalGen = { county: 0, state: 0, tribal: 0, huc: 0 };
+const _zonalGen = { county: 0, state: 0, tribal: 0, psa: 0, huc: 0 };
 let _zonalInFlight = 0;
+
+// Which map layer a median was computed from, so rankings never mislabel old numbers.
+function currentLayerKey() {
+  return convActive ? 'conv' : [activeVar, activeTS, activePeriod, activeSmDepth, activeSmTS, activeCddThreshold].join('|');
+}
 
 async function computeZonalAverages(srcLayer, type, zIdx) {
   if (!srcLayer || !srcLayer.getSource) return;
@@ -2570,14 +2751,17 @@ async function computeZonalAverages(srcLayer, type, zIdx) {
 }
 
 async function _computeZonalAveragesInner(srcLayer, type, zIdx, myGen) {
+  var layerKey = currentLayerKey();
   // Preserve active flag across recompute (clearZonalAvg resets it)
   var wasActive = (type === 'county' && countyAvgActive) || (type === 'state' && stateAvgActive) ||
-                  (type === 'tribal' && tribalAvgActive) || (type === 'huc' && hucAvgActive);
+                  (type === 'tribal' && tribalAvgActive) || (type === 'psa' && psaAvgActive) ||
+                  (type === 'huc' && hucAvgActive);
   clearZonalAvg(type);
   if (wasActive) {
     if (type === 'county') countyAvgActive = true;
     else if (type === 'state') stateAvgActive = true;
     else if (type === 'tribal') tribalAvgActive = true;
+    else if (type === 'psa') psaAvgActive = true;
     else if (type === 'huc') hucAvgActive = true;
   }
   console.time(type + ' averages');
@@ -2605,7 +2789,7 @@ async function _computeZonalAveragesInner(srcLayer, type, zIdx, myGen) {
   // Pass the current color-range override so manual Min/Max entries in the
   // Color Range control propagate into the aggregation fills. Convergence
   // uses a fixed USDM palette so range doesn't apply there.
-  var rangeOv = isConv ? null : getRangeOverride();
+  var rangeOv = isConv ? null : getAppliedRange();
   var { scaleFn } = buildScale(isConv ? 'spi' : activeVar, isConv ? 'usdm' : (cfg ? cfg.defaultPalette : 'usdm'), null, rangeOv);
 
   var features = srcLayer.getSource().getFeatures();
@@ -2692,6 +2876,7 @@ async function _computeZonalAveragesInner(srcLayer, type, zIdx, myGen) {
     styledFeat.set('_median', aggValue);
     styledFeat.set('_isConvMode', isConvMode);
     styledFeat.set('_name', feature.get('name') || feature.get('_name'));
+    styledFeat.set('_id', feature.getId());
     styledFeat.set('_color', hex);
     styledFeat.set('_count', vals.length);
     styledFeat.set('_total', totalInside);
@@ -2722,21 +2907,26 @@ async function _computeZonalAveragesInner(srcLayer, type, zIdx, myGen) {
     if (type === 'county') countyAvgActive = true;
     else if (type === 'state') stateAvgActive = true;
     else if (type === 'tribal') tribalAvgActive = true;
+    else if (type === 'psa') psaAvgActive = true;
     else if (type === 'huc') hucAvgActive = true;
   }
 
   if (type === 'county') countyAvgLayer = resultLayer;
   else if (type === 'state') stateAvgLayer = resultLayer;
   else if (type === 'tribal') tribalAvgLayer = resultLayer;
+  else if (type === 'psa') psaAvgLayer = resultLayer;
   else if (type === 'huc') hucAvgLayer = resultLayer;
 
   map.addLayer(resultLayer);
   ensureLayerStack();
+  resultLayer.set('_layerKey', layerKey);
+  scheduleRankRefresh(type);
 }
 
 function computeCountyAverages() { return computeZonalAverages(countiesLayer, 'county', 7); }
 function computeStateAverages()  { return computeZonalAverages(statesLayer,  'state',  9); }
 function computeTribalAverages() { return tribalLayer ? computeZonalAverages(tribalLayer, 'tribal', 8) : Promise.resolve(); }
+function computePsaAverages() { return psaLayer ? computeZonalAverages(psaLayer, 'psa', 7.5) : Promise.resolve(); }
 
 let _savedOpacityBeforeZonalAvg = null;
 
@@ -2750,7 +2940,7 @@ function _hideRasterForZonal() {
 }
 
 function _restoreRasterOpacity() {
-  if (!countyAvgActive && !stateAvgActive && !tribalAvgActive && !hucAvgActive) {
+  if (!anyZonalAvgActive()) {
     if (_savedOpacityBeforeZonalAvg !== null) {
       var rasterLayer = (convActive && convCogLayer) ? convCogLayer : cogLayer;
       if (rasterLayer) rasterLayer.setOpacity(_savedOpacityBeforeZonalAvg);
@@ -2994,6 +3184,7 @@ const OV_CHECKBOXES = {
   state:  { boundary: 'states-chk',   avg: 'state-avg-chk'  },
   county: { boundary: 'counties-chk', avg: 'county-avg-chk' },
   tribal: { boundary: 'tribal-chk',   avg: 'tribal-avg-chk' },
+  psa:    { boundary: 'psa-chk',      avg: 'psa-avg-chk'    },
   huc:    { boundary: 'huc-chk',      avg: 'huc-avg-chk'    }
 };
 function _fireChange(id) {
@@ -3045,7 +3236,12 @@ map.on('pointermove', function(e) {
   if (isMobileView()) return;
   const pixel = map.getEventPixel(e.originalEvent);
   var tooltipText = '';
+  var overStation = false;
   map.forEachFeatureAtPixel(pixel, function(feature, layer) {
+    // Plugin markers (e.g. Mesonet) carry _plotUrl and stay clickable even when
+    // point query is off; the built-in station layers follow the query toggle.
+    if (feature.get('_plotUrl') || (queryActive && layer &&
+        (layer === usgsStreamLayer || layer === snotelLayer || layer === ghcnLayer))) overStation = true;
     if (tooltipText) return; // already found a match
     if (layer === countiesLayer) {
       const name = feature.get('name') || feature.get('_name') || '';
@@ -3056,13 +3252,15 @@ map.on('pointermove', function(e) {
       // Reservations are large polygons viewed zoomed out — no county zoom gate.
       const name = feature.get('_name') || '';
       if (name) tooltipText = name;
+    } else if (layer === psaLayer) {
+      tooltipText = feature.get('_name') || '';
     } else if (layer === hucLayer) {
       const name = feature.get('name') || feature.get('_name') || '';
       if (name) tooltipText = name;
     } else if (layer === usdmLayer) {
       const dm = feature.get('DM');
       tooltipText = USDM_DM_LABELS[dm] || ('D' + dm);
-    } else if (layer === usgsStreamLayer || layer === snotelLayer) {
+    } else if (layer === usgsStreamLayer || layer === snotelLayer || feature.get('_plotUrl')) {
       tooltipText = feature.get('_tooltip') || '';
     } else if (layer === ghcnLayer) {
       var gName = feature.get('_ghcnName') || 'GHCNd Station';
@@ -3100,6 +3298,7 @@ map.on('pointermove', function(e) {
   } else {
     tooltipOverlay.setPosition(undefined);
   }
+  document.getElementById('map').style.cursor = overStation ? 'pointer' : (queryActive ? 'crosshair' : '');
 });
 
 /* ════════════════════════════════════════════════════════════════
@@ -3200,6 +3399,90 @@ document.getElementById("tribal-chk").addEventListener("change", async function(
 });
 
 /* ════════════════════════════════════════════════════════════════
+   FIRE PREDICTIVE SERVICE AREAS (NIFC / NWCG)
+   data/psa.topojson is a simplified copy of the NIFC "Predictive Service
+   Area (PSA) Boundaries Public" layer (data edit of Jan 2026), because the
+   original is ~24 MB. Lower 48 only; Alaska, Puerto Rico and the unassigned
+   Pacific polygons fall outside the rasters. To refresh, download the layer
+   as GeoJSON, drop those records, then run mapshaper:
+     -clean snap-interval=0.0002 gap-fill-area=2km2
+     -simplify weighted 8% keep-shapes -clean
+   keeping PSANationalCode as `code` and PSANAME as `name`.
+   ════════════════════════════════════════════════════════════════ */
+let psaLayer = null;
+let _psaPromise = null;
+function loadPsa() {
+  if (!_psaPromise) {
+    _psaPromise = _loadPsaImpl().catch(function(e) {
+      _psaPromise = null;   // let the next toggle retry
+      throw e;
+    });
+  }
+  return _psaPromise;
+}
+async function _loadPsaImpl() {
+  const resp = await fetch('data/psa.topojson');
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const topo = await resp.json();
+  const geojson = topojson.feature(topo, topo.objects.psa);
+  // Some GACCs name PSAs only "C1" or "E1", so always show the national code.
+  geojson.features.forEach(function(f) {
+    f.properties = { _name: f.properties.name + ' (' + f.properties.code + ')' };
+  });
+  psaLayer = new ol.layer.Vector({
+    source: new ol.source.Vector({
+      features: new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' })
+    }),
+    // White casing keeps the line readable on every drought color and basemap.
+    style: [
+      new ol.style.Style({
+        stroke: new ol.style.Stroke({ color: 'rgba(255,255,255,0.8)', width: 4 }),
+        fill: new ol.style.Fill({ color: 'rgba(0,0,0,0)' })
+      }),
+      new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#c2006b', width: 1.8 }) })
+    ],
+    updateWhileAnimating: true,
+    updateWhileInteracting: true,
+    visible: false,
+    zIndex: 8.5
+  });
+  map.addLayer(psaLayer);
+}
+function _psaLoadFailed(e) {
+  console.warn('PSA boundary load failed:', e);
+  ['psa-chk', 'psa-avg-chk'].forEach(function(id) { document.getElementById(id).checked = false; });
+  clearZonalAvg('psa');
+  _restoreRasterOpacity();
+  syncOverlayUI('psa');
+  refreshOverlayPanelState();
+  showMapToast({ title: 'Boundaries unavailable', body: 'The Predictive Service Areas could not be loaded. Please try again.' });
+}
+
+document.getElementById('psa-chk').addEventListener('change', async function() {
+  if (!this.checked) {
+    if (psaLayer) psaLayer.setVisible(false);
+    return;
+  }
+  if (!psaLayer) {
+    showSpinner();
+    try { await loadPsa(); } catch (e) { _psaLoadFailed(e); return; } finally { hideSpinner(); }
+  }
+  psaLayer.setVisible(this.checked);   // may have been switched off while loading
+});
+
+document.getElementById('psa-avg-chk').addEventListener('change', function() {
+  if (!this.checked) {
+    clearZonalAvg('psa');
+    _restoreRasterOpacity();
+    return;
+  }
+  psaAvgActive = true;
+  _hideRasterForZonal();
+  // The boundary toggle fires first and reports any load failure.
+  loadPsa().then(function() { if (psaAvgActive) computePsaAverages(); }, function() {});
+});
+
+/* ════════════════════════════════════════════════════════════════
    POINT QUERY (click-to-inspect raster value)
    ════════════════════════════════════════════════════════════════ */
 let queryActive = true;
@@ -3207,6 +3490,89 @@ let hhpCountiesRestore = false;
 let queryLastLatLng = null;  // [lon, lat] in EPSG:4326
 let queryDismissed = false;
 document.getElementById("map").style.cursor = "crosshair";
+
+function layerDetailSuffix(cfg) {
+  return cfg.isSnodas ? '' : cfg.isHhpSm ? (' &middot; ' + smDepthLabel(activeSmDepth) + (HHP_SM_SHOW_TIMESCALES ? ' &middot; ' + smTsLabel(activeSmTS) : '')) : cfg.isCdd ? (' &middot; ' + cddThresholdLabel(activeCddThreshold)) : ' &middot; ' + activeTS;
+}
+
+/* ── Drought profile: every timescale at the clicked point ──────────
+   Indices and percentiles share one scale across timescales, so they can be
+   compared side by side. Raw amounts and departures can't, and are left out. */
+function hasProfile(cfg) { return !convActive && !!cfg && !!cfg.prefix && !cfg.dynamic; }
+
+// What the low and high ends mean for a layer, for profile and ranking text.
+function dryWords(varKey) {
+  if (!convActive) {
+    if (/^tmax/.test(varKey)) return { low: 'Coolest', high: 'Hottest', first: 'high' };
+    if (/^(eddi|svpdi|sddi|vpd)/.test(varKey)) return { low: 'Wettest', high: 'Driest', first: 'high' };
+    if (/^snodas/.test(varKey)) return { low: 'Lowest', high: 'Highest', first: 'low' };
+  }
+  return { low: 'Driest', high: 'Wettest', first: 'low' };
+}
+
+const _profileImages = new Map();   // url -> Promise<GeoTIFFImage>
+async function readPointFromCog(url, lon, lat) {
+  if (!_profileImages.has(url)) {
+    const p = GeoTIFF.fromUrl(url).then(t => t.getImage());
+    p.catch(() => _profileImages.delete(url));
+    _profileImages.set(url, p);
+  }
+  const img = await _profileImages.get(url);
+  const b = img.getBoundingBox(), w = img.getWidth(), h = img.getHeight();
+  const x = Math.floor((lon - b[0]) / (b[2] - b[0]) * w);
+  const y = Math.floor((b[3] - lat) / (b[3] - b[1]) * h);
+  if (x < 0 || y < 0 || x >= w || y >= h) return null;
+  const v = (await img.readRasters({ window: [x, y, x + 1, y + 1] }))[0][0];
+  return (v == null || isNaN(v) || v <= -9000) ? null : v;
+}
+
+let _profileFocusTs = null;   // restore keyboard focus after the popup redraws
+async function fillProfile(coord) {
+  const slot = popupEl.querySelector('.profile');
+  if (!slot) return;
+  const varKey = activeVar, period = activePeriod, cfg = VAR_CONFIG[varKey];
+  const vals = await Promise.all(TIMESCALES.map(ts =>
+    resolveLayerUrl(cfg.prefix, ts, period)
+      .then(url => readPointFromCog(url, coord[0], coord[1]))
+      .then(v => v === null ? null : v * (cfg.rawScale || 0.01))
+      .catch(() => null)));
+  if (!slot.isConnected || varKey !== activeVar || period !== activePeriod) return;
+  const have = TIMESCALES.map((ts, i) => ({ ts: ts, v: vals[i] })).filter(d => d.v !== null);
+  if (have.length < 2) { slot.remove(); return; }
+
+  const mid = /pctile/.test(varKey) ? 0.5 : 0;
+  const span = mid ? 0.5 : Math.max(2.5, ...have.map(d => Math.abs(d.v)));
+  const { scaleFn } = buildScale(varKey, cfg.defaultPalette, null, null);
+  const words = dryWords(varKey);
+  const lo = have.reduce((a, b) => b.v < a.v ? b : a), hi = have.reduce((a, b) => b.v > a.v ? b : a);
+  const ends = words.first === 'low' ? [[words.low, lo], [words.high, hi]] : [[words.high, hi], [words.low, lo]];
+
+  slot.innerHTML = '<div class="profile-head">' + cfg.label + ' at every timescale</div>' +
+    '<div class="profile-cols">' + TIMESCALES.map((ts, i) => {
+      const v = vals[i], label = TS_FULL[ts] || ts;
+      const short = { '365d': '1y', '730d': '2y', wy: 'WY', ytd: 'YTD' }[ts] || ts.replace('d', '');
+      const text = v === null ? 'no data' : cfg.labelFmt(v);
+      const px = v === null ? 0 : Math.max(2, Math.min(1, Math.abs(v - mid) / span) * 28);
+      const bar = v === null ? '' : '<i style="height:' + px.toFixed(1) + 'px;' + (v >= mid ? 'bottom' : 'top') + ':50%;background:' + scaleFn(v).hex() + '"></i>';
+      return '<button type="button" class="profile-col' + (ts === activeTS ? ' active' : '') + '" data-ts="' + ts + '"' +
+        (ts === activeTS ? ' aria-current="true"' : '') + (v === null ? ' disabled' : '') +
+        ' title="' + label + ': ' + text + '" aria-label="' + label + ': ' + text + '. Show on map">' +
+        '<span class="profile-plot">' + bar + '</span><span class="profile-ts">' + short + '</span></button>';
+    }).join('') + '</div>' +
+    '<div class="profile-note">' + ends.map(e => e[0] + ': ' + (TS_FULL[e[1].ts] || e[1].ts) + ' (' + cfg.labelFmt(e[1].v) + ')').join(' &middot; ') + '</div>';
+  slot.classList.remove('loading');
+  slot.querySelectorAll('.profile-col').forEach(b => b.addEventListener('click', function() {
+    if (this.dataset.ts === activeTS) return;
+    _profileFocusTs = this.dataset.ts;
+    slot.querySelectorAll('.profile-col').forEach(x => x.classList.toggle('active', x === this));
+    const t = document.querySelector('#timescale-strip .ts-btn[data-ts="' + this.dataset.ts + '"]');
+    if (t) t.click();
+  }));
+  if (_profileFocusTs) {
+    if (_profileFocusTs === activeTS) slot.querySelector('.profile-col.active')?.focus({ preventScroll: true });
+    _profileFocusTs = null;
+  }
+}
 
 function queryRasterAt(coord) {
   queryLastLatLng = coord; // [lon, lat]
@@ -3462,7 +3828,7 @@ function queryRasterAt(coord) {
     }
 
     const paletteKey = cfg.defaultPalette;
-    const rangeOv = getRangeOverride();
+    const rangeOv = getAppliedRange();
     const { scaleFn } = buildScale(activeVar, paletteKey, null, rangeOv);
     const color = scaleFn(scaled);
     const hex = color ? color.hex() : "#888";
@@ -3472,15 +3838,28 @@ function queryRasterAt(coord) {
         '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:' + hex + ';vertical-align:middle;margin-right:4px;border:1px solid var(--border-glass)"></span>' +
         displayVal +
       '</div>' +
-      '<div class="query-label">' + cfg.label + (cfg.isSnodas ? '' : cfg.isHhpSm ? (' &middot; ' + smDepthLabel(activeSmDepth) + (HHP_SM_SHOW_TIMESCALES ? ' &middot; ' + smTsLabel(activeSmTS) : '')) : cfg.isCdd ? (' &middot; ' + cddThresholdLabel(activeCddThreshold)) : ' &middot; ' + activeTS) + '</div>' +
+      '<div class="query-label">' + cfg.label + layerDetailSuffix(cfg) + '</div>' +
       '<div class="query-coords">' + coordStr + '</div>' +
       (cfg.isCdd ? '<div class="query-label cdd-raw-days">Looking up raw days…</div>' : '') +
+      // Phones ask first: it's several files over a mobile connection.
+      (!hasProfile(cfg) ? '' : isMobileView() && !_profileFocusTs
+        ? '<button type="button" class="profile-more">Compare all timescales</button>'
+        : '<div class="profile loading"></div>') +
     '</div>';
   }
 
   const popupContent = popupEl.querySelector('.ol-popup-content');
   popupContent.innerHTML = html;
   popupOverlay.setPosition(ol.proj.fromLonLat(coord));
+  fillProfile(coord);
+  const moreBtn = popupContent.querySelector('.profile-more');
+  if (moreBtn) moreBtn.addEventListener('click', function() {
+    const slot = document.createElement('div');
+    slot.className = 'profile loading';
+    this.replaceWith(slot);
+    popupOverlay.setPosition(ol.proj.fromLonLat(coord));   // pan again for the taller popup
+    fillProfile(coord);
+  });
 
   // SDDI popup: fetch the paired raw-CDD companion COG (same threshold +
   // climatology) and report the actual day count, per ~/temp/CDD-handoff.md
@@ -3524,7 +3903,204 @@ function queryRasterAt(coord) {
   }
 }
 
+function zonalDisplayValue(feature) {
+  var median = feature.get('_median');
+  var cfg = VAR_CONFIG[activeVar];
+  // _median holds an integer USDM band index for mode aggregations
+  if (feature.get('_isConvMode')) return USDM_CATEGORY_LABELS[Math.round(median)] || median.toFixed(2);
+  if (convActive) return median.toFixed(2);
+  if (cfg && cfg.labelFmt) return cfg.labelFmt(median);
+  if (cfg && cfg.dynamicType === 'sequential') return median.toFixed(2) + ' in';
+  if (cfg && cfg.dynamicType === 'diverging_centered') return median.toFixed(1) + '%';
+  if (cfg && cfg.unit) return median.toFixed(1) + ' ' + cfg.unit;
+  if (cfg && cfg.mmToIn) return median.toFixed(2) + ' in';
+  return median.toFixed(2);
+}
+
+function showZonalPopup(feature, typeLabel, coordinate) {
+  var cfg = VAR_CONFIG[activeVar];
+  var label = convActive ? 'Convergence' : (cfg ? cfg.label : activeVar);
+  popupEl.querySelector('.ol-popup-content').innerHTML = '<div style="text-align:center;min-width:140px">' +
+    '<div style="font-weight:600;margin-bottom:4px">' + _escAttr(feature.get('_name') || typeLabel) + '</div>' +
+    '<div class="query-val">' +
+      '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:' + (feature.get('_color') || '#888') + ';vertical-align:middle;margin-right:4px;border:1px solid var(--border-glass)"></span>' +
+      zonalDisplayValue(feature) +
+    '</div>' +
+    '<div class="query-label">' + typeLabel + ' ' + (feature.get('_isConvMode') ? 'Mode' : 'Median') + ' &middot; ' + label + '</div>' +
+    '<div class="query-label">' + zonalRankText(feature) + '</div>' +
+    '<div class="query-coords" style="font-size:0.75em">' + (feature.get('_count') || 0) + ' grid cells (' + Math.round((feature.get('_coverage') || 0) * 100) + '% coverage)</div>' +
+  '</div>';
+  popupOverlay.setPosition(coordinate);
+}
+
+/* ── Ranking panel for Median mode ──────────────────────────────────
+   Lists the areas of the current median layer from one end to the other. */
+const RANK_TYPES = {
+  psa:    { many: 'Fire PSAs',      popup: 'Predictive Service Area' },
+  county: { many: 'counties',       popup: 'County' },
+  state:  { many: 'states',         popup: 'State' },
+  tribal: { many: 'Tribal Nations', popup: 'Tribal Nation' },
+  huc:    { many: 'watersheds',     popup: 'HUC' }
+};
+const RANK_MAX_ROWS = 300;
+let _rankType = null, _rankFlip = false, _rankRefresh = 0;
+const _rankHighlight = new ol.layer.Vector({
+  source: new ol.source.Vector(),
+  style: [
+    new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#fff', width: 7 }) }),
+    new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#111', width: 3 }) })
+  ]
+});
+_rankHighlight.setMap(map);   // unmanaged: always on top, not part of the layer list or exports
+
+function zonalLayerOf(type) {
+  return { county: countyAvgLayer, state: stateAvgLayer, tribal: tribalAvgLayer, psa: psaAvgLayer, huc: hucAvgLayer }[type];
+}
+// The median layer, once it matches what the map is showing.
+function rankLayer() {
+  const layer = _rankType && zonalLayerOf(_rankType);
+  return layer && layer.get('_layerKey') === currentLayerKey() ? layer : null;
+}
+function zonalIsActive(type) {
+  return { county: countyAvgActive, state: stateAvgActive, tribal: tribalAvgActive, psa: psaAvgActive, huc: hucAvgActive }[type];
+}
+// Sorted features with ranks; equal values share a rank.
+function rankedFeatures(layer, end) {
+  const feats = layer.getSource().getFeatures().slice();
+  const sign = end === 'low' ? 1 : -1;
+  feats.sort((a, b) => sign * (a.get('_median') - b.get('_median')) || String(a.get('_name')).localeCompare(String(b.get('_name'))));
+  let rank = 0;
+  return feats.map((f, i) => {
+    if (!i || f.get('_median') !== feats[i - 1].get('_median')) rank = i + 1;
+    return { f: f, rank: rank };
+  });
+}
+function zonalRankText(feature) {
+  const type = Object.keys(RANK_TYPES).find(t => zonalLayerOf(t) && zonalLayerOf(t).getSource().hasFeature(feature));
+  if (!type) return '';
+  const words = dryWords(activeVar);
+  const list = rankedFeatures(zonalLayerOf(type), words.first);
+  const hit = list.find(r => r.f === feature);
+  return words[words.first] + ' to ' + words[words.first === 'low' ? 'high' : 'low'].toLowerCase() + ': #' + hit.rank + ' of ' + list.length.toLocaleString();
+}
+
+// Called whenever a median layer is added or cleared. Coalesced, because a
+// recompute clears and re-adds the layer.
+function scheduleRankRefresh(type) {
+  if (type) _rankType = type;
+  clearTimeout(_rankRefresh);
+  _rankRefresh = setTimeout(refreshRanking, 0);
+}
+function refreshRanking() {
+  const btn = document.getElementById('rank-btn'), panel = document.getElementById('rank-panel');
+  if (!_rankType || !zonalIsActive(_rankType)) _rankType = Object.keys(RANK_TYPES).find(zonalIsActive) || null;
+  if (!_rankType) { btn.hidden = true; closeRanking(); return; }
+  const layer = rankLayer();
+  if (!layer) return;   // still computing; keep what's shown
+  btn.textContent = 'Rank ' + layer.getSource().getFeatures().length.toLocaleString() + ' ' + RANK_TYPES[_rankType].many;
+  btn.hidden = !panel.hidden;
+  _rankHighlight.getSource().clear();
+  if (!panel.hidden) renderRanking();
+}
+function renderRanking() {
+  const layer = rankLayer();
+  if (!layer) return;
+  const words = dryWords(activeVar), cfg = VAR_CONFIG[activeVar];
+  const other = words.first === 'low' ? 'high' : 'low', end = _rankFlip ? other : words.first;
+  const many = RANK_TYPES[_rankType].many;
+  document.getElementById('rank-title').textContent = many.charAt(0).toUpperCase() + many.slice(1) + ', ranked';
+  document.getElementById('rank-sub').innerHTML = 'Median ' + (convActive ? 'convergence' : cfg.label + layerDetailSuffix(cfg));
+  [['rank-sort-a', words.first], ['rank-sort-b', other]].forEach(p => {
+    const b = document.getElementById(p[0]);
+    b.textContent = words[p[1]] + ' first';
+    b.classList.toggle('active', p[1] === end);
+    b.setAttribute('aria-pressed', String(p[1] === end));
+  });
+  const q = document.getElementById('rank-search').value.trim().toLowerCase();
+  const all = rankedFeatures(layer, end);
+  const rows = q ? all.filter(r => String(r.f.get('_name')).toLowerCase().includes(q)) : all;
+  const list = document.getElementById('rank-list');
+  list.replaceChildren(...rows.slice(0, RANK_MAX_ROWS).map(r => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span class="rank-n">' + r.rank + '</span><span class="rank-sw" style="background:' + r.f.get('_color') + '"></span>' +
+      '<span class="rank-name">' + _escAttr(r.f.get('_name') || '') + '</span><span class="rank-val">' + zonalDisplayValue(r.f) + '</span>';
+    b.addEventListener('click', () => focusRanked(r.f));
+    li.appendChild(b);
+    return li;
+  }));
+  document.getElementById('rank-count').textContent = !rows.length ? 'No matches'
+    : rows.length > RANK_MAX_ROWS ? 'Showing ' + RANK_MAX_ROWS + ' of ' + rows.length.toLocaleString()
+    : rows.length.toLocaleString() + (q ? ' of ' + all.length.toLocaleString() : '') + ' areas';
+}
+function focusRanked(feature) {
+  const geom = feature.getGeometry(), panel = document.getElementById('rank-panel');
+  const src = _rankHighlight.getSource();
+  src.clear();
+  src.addFeature(new ol.Feature(geom));
+  popupOverlay.setPosition(undefined);
+  // Label point: inside the largest part of the area.
+  let poly = geom;
+  if (geom.getType() === 'MultiPolygon') poly = geom.getPolygons().reduce((a, b) => b.getArea() > a.getArea() ? b : a);
+  const at = poly.getInteriorPoint().getCoordinates().slice(0, 2);
+  const type = _rankType;
+  map.getView().fit(geom.getExtent(), {
+    padding: isMobileView() ? [150, 30, panel.offsetHeight + 20, 30] : [170, panel.offsetWidth + 80, 60, 60],
+    maxZoom: 8, duration: 500,
+    callback: done => { if (done && src.getFeatures().length && zonalIsActive(type)) showZonalPopup(feature, RANK_TYPES[type].popup, at); }
+  });
+}
+function closeRanking() {
+  const panel = document.getElementById('rank-panel');
+  _rankHighlight.getSource().clear();
+  if (panel.hidden) return;
+  const hadFocus = panel.contains(document.activeElement);
+  panel.hidden = true;
+  const btn = document.getElementById('rank-btn');
+  btn.hidden = !_rankType;
+  if (hadFocus && _rankType) btn.focus();
+}
+function downloadRankingCsv() {
+  const layer = rankLayer();
+  if (!layer) return;
+  const cfg = VAR_CONFIG[activeVar], words = dryWords(activeVar);
+  const end = !_rankFlip ? words.first : words.first === 'low' ? 'high' : 'low';
+  const plain = t => { const d = document.createElement('div'); d.innerHTML = t; return d.textContent; };
+  const layerName = convActive ? 'Convergence' : plain(cfg.label + layerDetailSuffix(cfg));
+  const period = convActive ? getConvPeriod() : (cfg.hidePeriod || cfg.isSnodas ? '' : activePeriod);
+  const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['rank', 'area', 'id', 'median', 'shown_as', 'grid_cells', 'coverage_pct', 'layer', 'reference_period'].join(',')];
+  rankedFeatures(layer, end).forEach(r => lines.push([
+    r.rank, cell(r.f.get('_name')), cell(r.f.get('_id')), Number(r.f.get('_median').toFixed(4)), cell(zonalDisplayValue(r.f)),
+    r.f.get('_count'), Math.round(r.f.get('_coverage') * 100), cell(layerName), cell(period)
+  ].join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
+  a.download = ('D3_ranking_' + _rankType + '_' + layerName).replace(/[^A-Za-z0-9]+/g, '_') + '.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.getElementById('rank-btn').addEventListener('click', function() {
+  document.getElementById('rank-panel').hidden = false;
+  this.hidden = true;
+  _rankFlip = false;
+  document.getElementById('rank-search').value = '';
+  renderRanking();
+  document.getElementById('rank-list').scrollTop = 0;
+  document.getElementById('rank-close').focus({ preventScroll: true });
+});
+document.getElementById('rank-close').addEventListener('click', closeRanking);
+document.getElementById('rank-csv').addEventListener('click', downloadRankingCsv);
+document.getElementById('rank-search').addEventListener('input', renderRanking);
+['rank-sort-a', 'rank-sort-b'].forEach(id => document.getElementById(id).addEventListener('click', function() {
+  _rankFlip = id === 'rank-sort-b';
+  renderRanking();
+  document.getElementById('rank-list').scrollTop = 0;
+}));
+document.getElementById('rank-panel').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeRanking(); } });
+
 map.on("click", function(e) {
+  tooltipOverlay.setPosition(undefined);   // don't leave a hover label under a popup or panel
   if (!queryActive) return;
   queryDismissed = false;
 
@@ -3541,6 +4117,7 @@ map.on("click", function(e) {
     if (layer === countyAvgLayer) { zonalHit = feature; zonalType = 'County'; }
     else if (layer === stateAvgLayer) { zonalHit = feature; zonalType = 'State'; }
     else if (layer === tribalAvgLayer) { zonalHit = feature; zonalType = 'Tribal Nation'; }
+    else if (layer === psaAvgLayer) { zonalHit = feature; zonalType = 'Predictive Service Area'; }
     else if (layer === hucAvgLayer) { zonalHit = feature; zonalType = 'HUC'; }
     else if (feature.get('_plotUrl')) { pluginHit = true; }
     else if (layer === ghcnLayer) { ghcnHit = feature; }
@@ -3594,48 +4171,7 @@ map.on("click", function(e) {
     return;
   }
 
-  if (zonalHit) {
-    var name = zonalHit.get('_name') || zonalType;
-    var median = zonalHit.get('_median');
-    var hex = zonalHit.get('_color') || '#888';
-    var count = zonalHit.get('_count') || 0;
-    var cfg = VAR_CONFIG[activeVar];
-    var displayVal;
-    var isModeAgg = zonalHit.get('_isConvMode');
-    if (isModeAgg) {
-      // _median holds an integer USDM band index for mode aggregations
-      var bandIdx = Math.round(median);
-      displayVal = USDM_CATEGORY_LABELS[bandIdx] || median.toFixed(2);
-    } else if (convActive) {
-      displayVal = median.toFixed(2);
-    } else if (cfg && cfg.labelFmt) {
-      displayVal = cfg.labelFmt(median);
-    } else if (cfg && cfg.dynamicType === 'sequential') {
-      displayVal = median.toFixed(2) + ' in';
-    } else if (cfg && cfg.dynamicType === 'diverging_centered') {
-      displayVal = median.toFixed(1) + '%';
-    } else if (cfg && cfg.unit) {
-      displayVal = median.toFixed(1) + ' ' + cfg.unit;
-    } else if (cfg && cfg.mmToIn) {
-      displayVal = median.toFixed(2) + ' in';
-    } else {
-      displayVal = median.toFixed(2);
-    }
-    var label = convActive ? 'Convergence' : (cfg ? cfg.label : activeVar);
-    var html = '<div style="text-align:center;min-width:140px">' +
-      '<div style="font-weight:600;margin-bottom:4px">' + name + '</div>' +
-      '<div class="query-val">' +
-        '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:' + hex + ';vertical-align:middle;margin-right:4px;border:1px solid var(--border-glass)"></span>' +
-        displayVal +
-      '</div>' +
-      '<div class="query-label">' + zonalType + ' ' + (isModeAgg ? 'Mode' : 'Median') + ' &middot; ' + label + '</div>' +
-      '<div class="query-coords" style="font-size:0.75em;opacity:0.6">' + count + ' grid cells (' + Math.round((zonalHit.get('_coverage') || 0) * 100) + '% coverage)</div>' +
-    '</div>';
-    var popupContent = popupEl.querySelector('.ol-popup-content');
-    popupContent.innerHTML = html;
-    popupOverlay.setPosition(e.coordinate);
-    return;
-  }
+  if (zonalHit) { showZonalPopup(zonalHit, zonalType, e.coordinate); return; }
 
   const coord = ol.proj.toLonLat(e.coordinate);
   queryRasterAt(coord);
@@ -3662,7 +4198,42 @@ document.getElementById("interpolate-chk").addEventListener("change", function()
 });
 
 
-// Show info-tip portal to the right of the sidebar on hover/focus
+// Info-tip behaviour, shared with state plugins. Shows the portal beside the
+// sidebar (below the icon on phones), always clamped inside the viewport.
+function bindInfoTip(tip, html) {
+  const portal = document.getElementById('info-tip-portal');
+  if (!portal) return;
+  tip.setAttribute('role', 'button');
+  tip.setAttribute('aria-label', 'More information');
+  tip.setAttribute('aria-describedby', 'info-tip-portal');
+  function show() {
+    portal.innerHTML = html;
+    portal.style.display = 'block';
+    const rect = tip.getBoundingClientRect();
+    let top;
+    if (isMobileView()) {
+      portal.style.left = '10px';
+      portal.style.right = '10px';
+      portal.style.width = 'auto';
+      top = rect.bottom + 6;
+      if (top + portal.offsetHeight > window.innerHeight - 10) top = rect.top - portal.offsetHeight - 6;
+    } else {
+      portal.style.right = '';
+      portal.style.width = '';
+      portal.style.left = (document.getElementById('sidebar').getBoundingClientRect().right + 10) + 'px';
+      top = Math.min(rect.top - 10, window.innerHeight - portal.offsetHeight - 10);
+    }
+    portal.style.top = Math.max(10, top) + 'px';
+  }
+  function hide() { portal.style.display = 'none'; }
+  tip.addEventListener('mouseenter', show);
+  tip.addEventListener('mouseleave', hide);
+  tip.addEventListener('focus', show);
+  tip.addEventListener('blur', hide);
+  // Reading the tip shouldn't also collapse the section / flip the checkbox.
+  tip.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); show(); });
+}
+
 (function() {
   const portal = document.getElementById('info-tip-portal');
   if (!portal) return;
@@ -3675,7 +4246,7 @@ document.getElementById("interpolate-chk").addEventListener("change", function()
     'station': 'Load station observations onto the map. <strong>USGS</strong> shows streamflow percentiles at gaging sites. <strong>GHCNd</strong> shows drought index values (SPI, SPEI, EDDI) and precipitation statistics at ~5,000 weather stations, colored to match the active map layer.',
     'basemap': 'Choose a background map style and color theme. Basemap controls the underlying map tiles; theme controls the overall look of the dashboard interface.',
     'information': 'Displays a description of the currently selected data layer, including what it measures and how to interpret the values.',
-    'overlays': 'Toggle geographic boundaries and reference layers on the map, including state and county lines, tribal nation boundaries, and the U.S. Drought Monitor.',
+    'overlays': 'Toggle geographic boundaries and reference layers on the map, including state and county lines, Tribal Nation boundaries, fire Predictive Service Areas, watersheds, and the U.S. Drought Monitor.<br><br><strong>Outline</strong> draws the boundaries. <strong>Median</strong> fills each area with the median of the current map layer.',
     'usdm': 'The U.S. Drought Monitor is a weekly map of drought conditions produced jointly by NOAA, USDA, and the National Drought Mitigation Center. Categories range from D0 (abnormally dry) to D4 (exceptional drought). Use the slider or dropdown to view recent weeks.',
     'convergence': '<strong>Convergence of Evidence</strong> composites multiple drought indices into a single map. Add layers by selecting an index (SPI, SPEI, EDDI, SVPDI) and timescale for each. EDDI and SVPDI signs are automatically harmonized so all indices share the same convention (negative = drought).<br><br><strong>Median</strong> is robust to outliers &mdash; it shows where most indices agree. <strong>Mean</strong> weights all indices equally. Click the map to see each individual index value and the composite result.',
     'interpolate': '<strong>Bilinear interpolation</strong> smooths the raster grid by blending neighboring pixel values, producing a continuous surface instead of discrete grid cells. This is purely a display technique &mdash; no new data is created. When unchecked, each ~4 km grid cell renders as a sharp rectangle (nearest-neighbor), which is useful for seeing the actual data resolution. Interpolation is recommended for general viewing as it reduces visual noise and makes spatial patterns easier to interpret.',
@@ -3683,31 +4254,20 @@ document.getElementById("interpolate-chk").addEventListener("change", function()
     'data-lag': '<strong>Data lag &amp; refresh cadence.</strong><br><br>gridMET, the underlying forcing dataset, is published with an approximately 2-day lag relative to real time — so "Data valid" typically shows a date 2 days in the past.<br><br>The MCO drought pipeline re-runs daily at <strong>22:00 Mountain Time</strong>, downloads any new gridMET days, and republishes the derived Cloud-Optimized GeoTIFFs. If the current values look older than expected, gridMET has not yet been updated for the missing day(s).'
   };
 
+  // Overlay row labels explain themselves (dotted underline).
+  const termContent = {
+    'state': '<strong>State boundaries</strong> for the lower 48, from the U.S. Census Bureau.',
+    'county': '<strong>County boundaries</strong> for the lower 48, from the U.S. Census Bureau. Zoom in and hover over a county to see its name. Counties are hidden while watersheds are on.',
+    'tribal': '<strong>Tribal Nations</strong> are sovereign nations with their own governments, lands and citizens. This layer shows reservations and, in places such as Oklahoma, tribal statistical areas, as mapped by the U.S. Census Bureau. It does not show off-reservation trust lands or the full extent of ancestral homelands.',
+    'psa': '<strong>Predictive Service Areas (PSAs)</strong> are the regions wildland fire agencies use for the 7-day and seasonal significant fire potential outlooks. Boundaries are from the National Interagency Fire Center, simplified for the web.',
+    'huc': '<strong>Watersheds</strong> are drainage areas from the USGS Watershed Boundary Dataset, identified by hydrologic unit code (HUC). More digits mean smaller watersheds: HUC2 is a major river region and HUC10 is a local watershed. HUC10 shows larger basins until you zoom in.'
+  };
+  document.querySelectorAll('.ov-term[data-term]').forEach(term => {
+    bindInfoTip(term, termContent[term.dataset.term]);
+    term.setAttribute('aria-label', term.textContent + ', more information');
+  });
   document.querySelectorAll('.info-tip[data-tip]').forEach(tip => {
-    function show() {
-      const key = tip.getAttribute('data-tip');
-      portal.innerHTML = tipContent[key] || '';
-      const rect = tip.getBoundingClientRect();
-      if (isMobileView()) {
-        portal.style.left = '10px';
-        portal.style.right = '10px';
-        portal.style.width = 'auto';
-        portal.style.top = (rect.bottom + 6) + 'px';
-      } else {
-        portal.style.right = '';
-        portal.style.width = '';
-        const sidebar = document.getElementById('sidebar');
-        const sidebarRight = sidebar ? sidebar.getBoundingClientRect().right : 290;
-        portal.style.left = (sidebarRight + 10) + 'px';
-        portal.style.top = Math.max(10, rect.top - 10) + 'px';
-      }
-      portal.style.display = 'block';
-    }
-    function hide() { portal.style.display = 'none'; }
-    tip.addEventListener('mouseenter', show);
-    tip.addEventListener('mouseleave', hide);
-    tip.addEventListener('focus', show);
-    tip.addEventListener('blur', hide);
+    bindInfoTip(tip, tipContent[tip.getAttribute('data-tip')] || '');
   });
 })();
 
@@ -4520,7 +5080,7 @@ function restyleGhcnLayer() {
       }
     }
     var cfg = VAR_CONFIG[activeVar];
-    var rangeOv = getRangeOverride();
+    var rangeOv = getAppliedRange();
     // For dynamic vars, use the same range as the raster layer so station points
     // and the grid always share an identical color scale.
     // Primary: sample visible raster pixels (same source as retryAutoScale).
@@ -5019,45 +5579,71 @@ function stackRightLegends() {
 }
 
 // Draggable legend dock (feedback #76) — drag by its label to reposition,
-// clamped so it can't be dragged off-screen. Switches from the default
-// bottom/left anchor to explicit top/left once dragged.
+// clamped to the viewport; double-click the label to snap back. The dock only
+// leaves its bottom/left anchor once it has actually been dragged.
 (function() {
   var dock = document.getElementById('legend-dock');
   var handle = document.getElementById('legend-dock-label');
   if (!dock || !handle) return;
-  var dragging = false, startX, startY, startLeft, startTop;
-  handle.style.cursor = 'grab';
+  var pressed = false, moved = false, startX, startY, startLeft, startTop;
+  handle.title = 'Drag to move, double-click to reset';
+  function place(left, top) {
+    var rect = dock.getBoundingClientRect();
+    dock.style.left = Math.min(Math.max(0, left), Math.max(0, window.innerWidth - rect.width)) + 'px';
+    dock.style.top = Math.min(Math.max(0, top), Math.max(0, window.innerHeight - rect.height)) + 'px';
+  }
   handle.addEventListener('pointerdown', function(e) {
-    dragging = true;
-    handle.style.cursor = 'grabbing';
+    pressed = true; moved = false;
     var rect = dock.getBoundingClientRect();
     startX = e.clientX; startY = e.clientY;
     startLeft = rect.left; startTop = rect.top;
-    // getBoundingClientRect() is viewport-relative, but this element was
-    // position:absolute (relative to its offset parent, NOT the viewport) —
-    // assigning the rect straight to left/top jumped it on grab. Switch to
-    // position:fixed so the coordinate spaces actually match.
-    dock.style.position = 'fixed';
-    dock.style.left = rect.left + 'px';
-    dock.style.top = rect.top + 'px';
-    dock.style.bottom = 'auto';
     handle.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   handle.addEventListener('pointermove', function(e) {
-    if (!dragging) return;
+    if (!pressed) return;
     var dx = e.clientX - startX, dy = e.clientY - startY;
+    if (!moved) {
+      if (Math.abs(dx) + Math.abs(dy) < 4) return;
+      moved = true;
+      // Viewport coordinates from here on, so the dock doesn't jump on grab.
+      dock.style.position = 'fixed';
+      dock.style.bottom = dock.style.right = 'auto';
+      handle.classList.add('dragging');
+    }
+    place(startLeft + dx, startTop + dy);
+  });
+  function end() { pressed = false; handle.classList.remove('dragging'); layoutScaleLine(); }
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+  handle.addEventListener('dblclick', function() {
+    dock.style.position = dock.style.left = dock.style.top = dock.style.bottom = dock.style.right = '';
+    layoutScaleLine();
+  });
+  window.addEventListener('resize', function() {
+    if (dock.style.position !== 'fixed') return;
     var rect = dock.getBoundingClientRect();
-    var maxLeft = Math.max(0, window.innerWidth - rect.width);
-    var maxTop = Math.max(0, window.innerHeight - rect.height);
-    dock.style.left = Math.min(Math.max(0, startLeft + dx), maxLeft) + 'px';
-    dock.style.top = Math.min(Math.max(0, startTop + dy), maxTop) + 'px';
+    place(rect.left, rect.top);
   });
-  handle.addEventListener('pointerup', function(e) {
-    dragging = false;
-    handle.style.cursor = 'grab';
-    try { handle.releasePointerCapture(e.pointerId); } catch (err) {}
-  });
+})();
+
+// Lift the scale bar above the legend dock whenever a wide dock would cover it.
+function layoutScaleLine() {
+  var scale = document.querySelector('#map .ol-scale-line');
+  var dock = document.getElementById('legend-dock');
+  if (!scale || !dock) return;
+  scale.style.bottom = '';
+  var d = dock.getBoundingClientRect(), r = scale.getBoundingClientRect();
+  if (d.width && d.right > r.left - 8 && d.left < r.right && d.bottom > r.top && d.top < r.bottom) {
+    var mapRect = document.getElementById('map').getBoundingClientRect();
+    scale.style.bottom = (mapRect.bottom - d.top + 6) + 'px';
+  }
+}
+(function() {
+  if (!window.ResizeObserver) return;
+  var ro = new ResizeObserver(layoutScaleLine);
+  ro.observe(document.getElementById('legend-dock'));
+  ro.observe(document.getElementById('map'));
 })();
 
 document.getElementById("usdm-chk").addEventListener("change", async function () {
@@ -5097,6 +5683,7 @@ document.getElementById("usdm-chk").addEventListener("change", async function ()
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.title = 'Map overlays';
+  btn.setAttribute('aria-label', 'Map overlays');
   btn.innerHTML = layersIcon;
   const container = document.createElement('div');
   container.className = 'ol-control ol-unselectable overlay-panel-control';
@@ -5132,25 +5719,7 @@ document.getElementById("usdm-chk").addEventListener("change", async function ()
     adv.addEventListener('click', function(e) {
       e.preventDefault();
       closePanel();
-      const lbl = document.querySelector('.section-label[data-sec="sec-overlays"]');
-      const body = document.getElementById('sec-overlays');
-      const inner = document.querySelector('.sidebar-inner');
-      const partners = document.getElementById('sidebar-partners');
-      if (lbl && lbl.classList.contains('sec-collapsed')) {
-        lbl.classList.remove('sec-collapsed');
-        if (body) body.classList.remove('sec-collapsed');
-      }
-      if (!inner || !lbl) return;
-      // Wait one frame so the expand layout settles, then scroll within
-      // .sidebar-inner explicitly. The bottom padding on .sidebar-inner
-      // (sized to clear the institutional-partners footer below) provides
-      // enough scroll-room that the Overlays section — which sits near the
-      // bottom of the section list — can land near the top of the visible
-      // scroll area instead of being clamped by the end of the content.
-      requestAnimationFrame(() => {
-        const target = Math.max(0, lbl.offsetTop - 8);
-        inner.scrollTo({ top: target, behavior: 'smooth' });
-      });
+      revealSection('sec-overlays');
     });
   }
 
@@ -5160,7 +5729,7 @@ document.getElementById("usdm-chk").addEventListener("change", async function ()
   map.getLayers().on('add', refreshOverlayPanelState);
   map.getLayers().on('remove', refreshOverlayPanelState);
   ['usdm-chk', 'states-chk', 'state-avg-chk', 'counties-chk', 'county-avg-chk',
-   'tribal-chk', 'tribal-avg-chk', 'huc-chk', 'huc-avg-chk'].forEach(function(id) {
+   'tribal-chk', 'tribal-avg-chk', 'psa-chk', 'psa-avg-chk', 'huc-chk', 'huc-avg-chk'].forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', refreshOverlayPanelState);
   });
@@ -5173,7 +5742,7 @@ function handleOverlayPanelToggle(ov) {
     const chk = document.getElementById('usdm-chk');
     chk.checked = !chk.checked;
     chk.dispatchEvent(new Event('change'));
-  } else if (['state', 'county', 'tribal', 'huc'].includes(ov)) {
+  } else if (['state', 'county', 'tribal', 'psa', 'huc'].includes(ov)) {
     const ids = OV_CHECKBOXES && OV_CHECKBOXES[ov];
     if (!ids) return;
     const isOn = document.getElementById(ids.boundary).checked;
@@ -5190,7 +5759,7 @@ function refreshOverlayPanelState() {
     let on = false;
     if (ov === 'usdm') {
       on = document.getElementById('usdm-chk').checked;
-    } else if (['state', 'county', 'tribal', 'huc'].includes(ov)) {
+    } else if (['state', 'county', 'tribal', 'psa', 'huc'].includes(ov)) {
       const ids = OV_CHECKBOXES && OV_CHECKBOXES[ov];
       on = !!(ids && document.getElementById(ids.boundary).checked);
     }
@@ -5217,6 +5786,9 @@ function buildLegend(varKey, ts, period, legendRows) {
 
   const div = document.createElement('div');
   div.className = 'map-legend';
+  div.tabIndex = 0;
+  div.setAttribute('role', 'group');
+  div.setAttribute('aria-label', cfg.label + ' legend. Press Enter for details.');
 
   let legendBody;
   if (cfg.dynamic && legendRows.length > 4) {
@@ -5579,6 +6151,14 @@ function _loadSnodasLayer(varKey, paletteKey, rangeOverride) {
           var dMin = -5, dMax = 5;
           if (cfg.dynamicType === 'diverging_centered') { dMin = (cfg.center||100) - 150; dMax = (cfg.center||100) + 150; }
           else if (cfg.dynamicType === 'sequential') { dMin = 0; dMax = 50; }
+          if (rangeOverride && rangeOverride.min != null) dMin = rangeOverride.min;
+          if (rangeOverride && rangeOverride.max != null) dMax = rangeOverride.max;
+          if (dMax <= dMin) dMax = dMin + 0.01;   // colour stops must increase
+          lastAppliedRange = rangeOverride = { min: dMin, max: dMax };
+          if (!getRangeOverride()) {
+            document.getElementById('range-min').placeholder = dMin.toFixed(2);
+            document.getElementById('range-max').placeholder = dMax.toFixed(2);
+          }
           var dynStops = [];
           for (var di = 0; di < dynColors.length; di++) {
             dynStops.push(dMin + (dMax - dMin) * di / (dynColors.length - 1));
@@ -5607,7 +6187,7 @@ function _loadSnodasLayer(varKey, paletteKey, rangeOverride) {
         }
 
         if (cogLayer) { map.removeLayer(cogLayer); cogLayer = null; }
-        var _anyZonal2 = countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive;
+        var _anyZonal2 = anyZonalAvgActive();
         cogLayer = new ol.layer.WebGLTile({
           source: dataTileSource,
           style: { color: colorExpr },
@@ -5618,7 +6198,7 @@ function _loadSnodasLayer(varKey, paletteKey, rangeOverride) {
         cogLayer.set('_exportStyle', { color: colorExpr });
 
         map.addLayer(cogLayer);
-        if (countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive) {
+        if (anyZonalAvgActive()) {
           cogLayer.setOpacity(0);
         }
         document.getElementById('map-skeleton')?.remove();
@@ -5637,7 +6217,14 @@ function _loadSnodasLayer(varKey, paletteKey, rangeOverride) {
 async function renderLayer(georaster, varKey, ts, period, paletteKey, rangeOverride) {
   _renderGen++;
   const myGen = _renderGen;
+  const prevRange = lastAppliedRange;
   lastAppliedRange = null; // new render in flight — stale until its own retryAutoScale lands
+  if (VAR_CONFIG[varKey].dynamic && rangeOverride) {
+    // Only one end typed in: keep the other where it was.
+    rangeOverride = { min: rangeOverride.min != null ? rangeOverride.min : prevRange ? prevRange.min : null,
+                      max: rangeOverride.max != null ? rangeOverride.max : prevRange ? prevRange.max : null };
+    if (rangeOverride.min != null && rangeOverride.max != null) lastAppliedRange = rangeOverride;
+  }
   // Remove previous COG layer
   if (cogLayer) { map.removeLayer(cogLayer); cogLayer = null; }
 
@@ -5687,7 +6274,7 @@ async function renderLayer(georaster, varKey, ts, period, paletteKey, rangeOverr
     });
   }
 
-  var _anyZonal = countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive;
+  var _anyZonal = anyZonalAvgActive();
   var _hideDynamic = cfg.dynamic && !rangeOverride && !_anyZonal;
   cogLayer = new ol.layer.WebGLTile({
     source: cogSource,
@@ -5699,7 +6286,7 @@ async function renderLayer(georaster, varKey, ts, period, paletteKey, rangeOverr
 
   map.addLayer(cogLayer);
   // Force opacity 0 if zonal averages are active (prevents flash)
-  if (countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive) {
+  if (anyZonalAvgActive()) {
     cogLayer.setOpacity(0);
   }
   document.getElementById('map-skeleton')?.remove();
@@ -5723,23 +6310,26 @@ async function renderLayer(georaster, varKey, ts, period, paletteKey, rangeOverr
           const colorExpr = buildOLColorExpression(varKey, paletteKey, sym);
           cogLayer.setStyle({ color: colorExpr });
           cogLayer.set('_exportStyle', { color: colorExpr });
-          cogLayer.setOpacity(parseFloat(opacitySlider.value));
+          cogLayer.setOpacity(anyZonalAvgActive() ? 0 : parseFloat(opacitySlider.value));
           const result = buildScale(varKey, paletteKey, null, sym);
           buildLegend(varKey, ts, period, result.legendRows);
           if (ghcnActive) restyleGhcnLayer();
+          if (rangeIsLate) recomputeActiveZonalAverages();   // they ran before the range was known
         } else if (attempts > 0) {
           // Exponential backoff — each retry re-samples pixels, so don't storm.
           setTimeout(function() { retryAutoScale(attempts - 1, Math.min(delay * 1.5, 1200)); }, delay);
         } else {
           // Fallback: reveal layer even if auto-scale couldn't sample pixels
-          cogLayer.setOpacity(parseFloat(opacitySlider.value));
+          cogLayer.setOpacity(anyZonalAvgActive() ? 0 : parseFloat(opacitySlider.value));
         }
       }
+      let rangeIsLate = false;
       retryAutoScale(5, 200);
+      rangeIsLate = true;
     }
     // Re-query the pinned point after tiles finish loading (skip when zonal averages hide raster)
     if (queryActive && queryLastLatLng && !queryDismissed
-        && !countyAvgActive && !stateAvgActive && !tribalAvgActive && !hucAvgActive) {
+        && !anyZonalAvgActive()) {
       // Retry with increasing delays to handle tiles that load asynchronously
       function retryQuery(attempts) {
         if (!queryActive || !queryLastLatLng || queryDismissed || myGen !== _renderGen) return;
@@ -5755,11 +6345,12 @@ async function renderLayer(georaster, varKey, ts, period, paletteKey, rangeOverr
     }
     // Recompute zonal averages if active — pulls raster via geotiff.js,
     // independent of map viewport / screen pixels. Spinner handled inside.
-    if (countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive) {
+    if (anyZonalAvgActive()) {
       popupOverlay.setPosition(undefined);
       if (countyAvgActive) computeCountyAverages();
       if (stateAvgActive)  computeStateAverages();
       if (tribalAvgActive) computeTribalAverages();
+      if (psaAvgActive)    computePsaAverages();
       if (hucAvgActive)    computeHucAverages();
     }
   });
@@ -5859,6 +6450,23 @@ function initCollapsibles() {
       const collapsed = body.classList.toggle("sec-collapsed");
       label.classList.toggle("sec-collapsed", collapsed);
     });
+    // The caret is the keyboard/screen-reader control for the section.
+    const caret = label.querySelector(".caret");
+    if (!caret) return;
+    const name = (label.firstChild.textContent || "").trim();
+    caret.setAttribute("role", "button");
+    caret.setAttribute("tabindex", "0");
+    caret.setAttribute("aria-label", name);
+    caret.setAttribute("aria-controls", label.dataset.sec);
+    caret.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      label.click();
+    });
+    // Sections are also opened from code, so follow the class.
+    const sync = () => caret.setAttribute("aria-expanded", String(!label.classList.contains("sec-collapsed")));
+    new MutationObserver(sync).observe(label, { attributes: true, attributeFilter: ["class"] });
+    sync();
   });
 }
 
@@ -5915,6 +6523,7 @@ function recomputeActiveZonalAverages() {
   if (countyAvgActive) computeCountyAverages();
   if (stateAvgActive)  computeStateAverages();
   if (tribalAvgActive) computeTribalAverages();
+  if (psaAvgActive)    computePsaAverages();
   if (hucAvgActive)    computeHucAverages();
 }
 
@@ -5944,20 +6553,20 @@ function convRenderList() {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:4px;margin-bottom:4px;min-width:0;';
     row.innerHTML =
-      '<select class="conv-var" style="flex:1;padding:4px 6px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:0.75rem;font-family:var(--font-display);">' +
+      '<select class="conv-var conv-col-var" aria-label="Index" style="padding:4px 6px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:0.75rem;font-family:var(--font-display);">' +
         Object.keys(CONV_INDICES).filter(function(k) {
           return CONV_INDICES[k].ready !== false || k === layer.varKey;
         }).map(function(k) {
           return '<option value="' + k + '"' + (k === layer.varKey ? ' selected' : '') + '>' + CONV_INDICES[k].label + '</option>';
         }).join('') +
       '</select>' +
-      '<select class="conv-ts" style="flex:1;padding:4px 6px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:0.75rem;font-family:var(--font-display);">' +
+      '<select class="conv-ts conv-col-ts" aria-label="Timescale" style="padding:4px 6px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:0.75rem;font-family:var(--font-display);">' +
         TIMESCALES.map(function(ts) {
           return '<option value="' + ts + '"' + (ts === layer.ts ? ' selected' : '') + '>' + ts + '</option>';
         }).join('') +
       '</select>' +
-      '<input type="number" class="conv-weight conv-wt-col" value="' + layer.weight + '" min="0" max="10" step="0.1" title="Weight" style="display:none;width:36px;padding:4px 1px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:0.7rem;font-family:var(--font-mono);text-align:center;">' +
-      '<button class="conv-remove" style="flex-shrink:0;background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem;padding:2px 4px;min-width:22px;" title="Remove">&times;</button>';
+      '<input type="number" class="conv-weight conv-wt-col conv-col-wt" aria-label="Weight" value="' + layer.weight + '" min="0" max="10" step="0.1" title="Weight" style="display:none;padding:4px 1px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:0.7rem;font-family:var(--font-mono);text-align:center;">' +
+      '<button type="button" class="conv-remove conv-col-x" title="Remove layer" aria-label="Remove layer">&times;</button>';
     row.querySelector('.conv-var').addEventListener('change', function() {
       convLayers[idx].varKey = this.value;
       var nv = CONV_INDICES[this.value];
@@ -6598,7 +7207,7 @@ function applyConvergence() {
       ];
     }
 
-    var _anyZonalConv = countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive;
+    var _anyZonalConv = anyZonalAvgActive();
     convCogLayer = new ol.layer.WebGLTile({
       source: dataTileSource,
       style: { color: convColorExpr },
@@ -6690,10 +7299,11 @@ function applyConvergence() {
     hideSpinner();
     // Recompute zonal averages if active — reads compositeData off convCogLayer,
     // independent of map viewport. Spinner handled inside compute.
-    if (countyAvgActive || stateAvgActive || tribalAvgActive || hucAvgActive) {
+    if (anyZonalAvgActive()) {
       if (countyAvgActive) computeCountyAverages();
       if (stateAvgActive)  computeStateAverages();
       if (tribalAvgActive) computeTribalAverages();
+      if (psaAvgActive)    computePsaAverages();
       if (hucAvgActive)    computeHucAverages();
     }
 
@@ -6731,10 +7341,8 @@ if (!sidebarOpen) {
   var hint = document.createElement('div');
   hint.id = 'sidebar-hint';
   hint.innerHTML = '<span style="font-size:1rem;line-height:1;">&#9650;</span><br>Open Controls';
-  hint.style.cssText = 'position:fixed;top:calc(var(--navbar-h) + 4px);left:8px;background:var(--accent);color:var(--text-on-accent);padding:4px 12px 6px;border-radius:var(--radius-md);font-size:0.72rem;font-family:var(--font-display);font-weight:500;z-index:1100;box-shadow:var(--shadow);cursor:pointer;animation:hint-fade-in 0.4s ease;text-align:left;line-height:1.3;';
+  hint.style.cssText = 'position:fixed;top:calc(var(--navbar-h) + 44px);left:8px;background:var(--accent);color:var(--text-on-accent);padding:4px 12px 6px;border-radius:var(--radius-md);font-size:0.72rem;font-family:var(--font-display);font-weight:500;z-index:1100;box-shadow:var(--shadow);cursor:pointer;animation:hint-fade-in 0.4s ease;text-align:left;line-height:1.3;';
   hint.addEventListener('click', function() { toggleSidebar(); });
-  document.body.appendChild(hint);
-  // Show sidebar hint immediately
   document.body.appendChild(hint);
   document.getElementById('hamburger').classList.add('pulse-hint');
   scheduleHintFade(hint, 5000);
@@ -6742,7 +7350,7 @@ if (!sidebarOpen) {
   // Legend hint — attach directly to the eye button's OL control container so it moves with it
   var legHint = document.createElement('span');
   legHint.id = 'legend-hint';
-  legHint.innerHTML = 'Hide Legends &#9654;';
+  legHint.innerHTML = 'Show Legends &#9654;';
   legHint.style.cssText = 'position:absolute;right:38px;top:50%;transform:translateY(-50%);background:var(--accent);color:var(--text-on-accent);padding:5px 10px;border-radius:var(--radius-md);font-size:0.72rem;font-family:var(--font-display);font-weight:500;box-shadow:var(--shadow);cursor:pointer;animation:hint-fade-in 0.4s ease;white-space:nowrap;z-index:10;';
   legHint.addEventListener('click', function() {
     document.querySelector('.legend-toggle-control button').click();
@@ -6776,21 +7384,17 @@ function toggleSidebar() {
 
   if (isMobileView()) {
     sidebar.classList.toggle("sidebar-open", sidebarOpen);
-    document.getElementById('hamburger').innerHTML = sidebarOpen ? '&#9776;' : '&#9776;';
     document.getElementById('sidebar-close-tab').style.display = sidebarOpen ? 'block' : 'none';
     const overlay = document.getElementById('mobile-overlay');
     overlay.classList.toggle('active', sidebarOpen);
   } else {
     sidebar.classList.toggle("collapsed", !sidebarOpen);
-    if (sidebarOpen) {
-      collapseBtn.style.left = "var(--sidebar-w)";
-      collapseBtn.innerHTML  = "&#9664;";
-      spinner.style.left     = "var(--sidebar-w)";
-    } else {
-      collapseBtn.style.left = "0";
-      collapseBtn.innerHTML  = "&#9654;";
-      spinner.style.left     = "0";
-    }
+    collapseBtn.classList.toggle("is-collapsed", !sidebarOpen);
+    collapseBtn.innerHTML = sidebarOpen ? "&#9664;" : "&#9654;";
+    collapseBtn.title = sidebarOpen ? "Hide controls" : "Show controls";
+    collapseBtn.setAttribute("aria-label", collapseBtn.title);
+    collapseBtn.setAttribute("aria-expanded", String(sidebarOpen));
+    spinner.style.left = sidebarOpen ? "var(--sidebar-w)" : "0";
   }
 
   setTimeout(function() { map.updateSize(); }, 260);
@@ -6996,7 +7600,7 @@ function drawFooterLegend(ctx, footerY, sc) {
   // Prefer a manual override, then whatever range is actually baked into the
   // on-screen colorExpr — resampling the viewport fresh here can disagree with
   // what's rendered (feedback #40/#71: map shading unchanged, legend range off).
-  const rangeOv = getRangeOverride() || lastAppliedRange;
+  const rangeOv = getAppliedRange();
   const { legendRows } = buildScale(activeVar, VAR_CONFIG[activeVar].defaultPalette, null, rangeOv);
   if (!legendRows || !legendRows.length) return 0;
 
@@ -7563,7 +8167,9 @@ function drawMesonetFooterLegend(ctx, footerY, startX, sc) {
     { color: "#32E1FA", label: "Mod. Wet" },
     { color: "#325CFE", label: "Sev. Wet" },
     { color: "#4030E3", label: "Ext. Wet" },
-    { color: "#303B83", label: "Exc. Wet" }
+    { color: "#303B83", label: "Exc. Wet" },
+    { color: "#808080", label: "Frozen" },
+    { color: "#000000", label: "N/A" }
   ];
 
   const title = "Standardized Soil Moisture Anomaly (Montana Mesonet)";
@@ -8098,6 +8704,7 @@ async function takeScreenshot(exportScale) {
     if (typeof markerLayer !== 'undefined' && markerLayer && map.getLayers().getArray().includes(markerLayer)) {
       overlayParts.push('MT Mesonet');
     }
+    if (psaLayer && psaLayer.getVisible()) overlayParts.push('Fire PSAs (NIFC)');
     var overlayText = overlayParts.length ? ('  |  Overlays: ' + overlayParts.join(' · ')) : '';
 
     // Title text block
@@ -8445,13 +9052,18 @@ function closeAllNavDropdowns(exceptId) {
 NAV_DROPDOWNS.forEach(function(d) {
   var btn = document.getElementById(d.btnId);
   if (!btn) return;
+  var ddEl = document.getElementById(d.ddId);
+  btn.setAttribute('aria-controls', d.ddId);
+  var syncExpanded = function() { btn.setAttribute('aria-expanded', String(ddEl.style.display !== 'none')); };
+  new MutationObserver(syncExpanded).observe(ddEl, { attributes: true, attributeFilter: ['style'] });
+  syncExpanded();
   btn.addEventListener('click', function(e) {
     e.stopPropagation();
     var dd = document.getElementById(d.ddId);
     if (dd.style.display === 'none') {
       closeAllNavDropdowns(d.ddId);
       var rect = this.getBoundingClientRect();
-      dd.style.top  = (rect.bottom + 4) + 'px';
+      dd.style.top  = (document.getElementById('navbar').getBoundingClientRect().bottom + 4) + 'px';
       dd.style.left = rect.left + 'px';
       dd.style.display = 'block';
       // Export-specific: show/hide COG URL based on active layer
@@ -8476,6 +9088,16 @@ NAV_DROPDOWNS.forEach(function(d) {
   });
 });
 
+// Escape closes an open nav dropdown and returns focus to its button
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Escape') return;
+  NAV_DROPDOWNS.forEach(function(d) {
+    if (document.getElementById(d.ddId).style.display === 'none') return;
+    closeAllNavDropdowns();
+    document.getElementById(d.btnId).focus();
+  });
+});
+
 // Close all nav dropdowns on outside click
 document.addEventListener('click', function(e) {
   var insideAny = NAV_DROPDOWNS.some(function(d) {
@@ -8483,12 +9105,6 @@ document.addEventListener('click', function(e) {
     return wrap && wrap.contains(e.target);
   });
   if (!insideAny) closeAllNavDropdowns();
-});
-
-// Hover styles for all nav dropdown items
-document.querySelectorAll('#export-dropdown button, #resources-dropdown a, #resources-dropdown button, #report-dropdown a, #report-dropdown button').forEach(function(el) {
-  el.addEventListener('mouseenter', function() { el.style.background = 'var(--accent-hover)'; el.style.color = 'var(--text-primary)'; });
-  el.addEventListener('mouseleave', function() { el.style.background = 'none'; el.style.color = 'var(--text-secondary)'; });
 });
 
 /* ════════════════════════════════════════════════════════════════
@@ -8530,8 +9146,8 @@ function showFlowPanel(f) {
     const r = panel.getBoundingClientRect();
     if (r.right < 0 || r.left > window.innerWidth || r.bottom < 0 || r.top > window.innerHeight) {
       panel.style.left = "";
-      panel.style.top = "60px";
-      panel.style.right = "10px";
+      panel.style.top = "";
+      panel.style.right = "";
       panel._dragged = false;
     }
   }
@@ -8541,6 +9157,106 @@ function showFlowPanel(f) {
 document.getElementById("flow-panel-close").addEventListener("click", function () {
   document.getElementById("flow-panel").classList.remove("visible");
 });
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && !document.querySelector(".modal-overlay.active")) {
+    document.getElementById("flow-panel").classList.remove("visible");
+  }
+});
+
+/* ── Phone behaviour for #flow-panel ─────────────────────────────
+   Every plot source (USGS, SNOTEL, HHP, Mesonet) drops an <img> into
+   #flow-panel-content, so this hooks the container, not each caller. */
+let _lastMapTap = null;
+let _lastMapTapAt = 0;
+map.on("click", function (e) { _lastMapTap = e.coordinate; _lastMapTapAt = performance.now(); });
+(function () {
+  const panel   = document.getElementById("flow-panel");
+  const content = document.getElementById("flow-panel-content");
+  const viewer  = document.getElementById("plot-viewer");
+  const scroll  = document.getElementById("plot-viewer-scroll");
+  const fitBtn  = document.getElementById("plot-viewer-fit");
+  const closeBtn = document.getElementById("plot-viewer-close");
+
+  function setFit(on) {
+    viewer.classList.toggle("fit", on);
+    fitBtn.textContent = on ? "Enlarge" : "Fit";
+  }
+  function openViewer(src) {
+    const img = document.createElement("img");
+    img.src = src.src;
+    img.alt = src.alt;
+    img.addEventListener("click", function () { setFit(!viewer.classList.contains("fit")); });
+    scroll.replaceChildren(img);
+    document.getElementById("plot-viewer-title").textContent = document.getElementById("flow-panel-title").textContent;
+    setFit(false);
+    viewer.hidden = false;
+    // Start on today's part of the time axis, not always the left edge.
+    const start = function () {
+      const room = scroll.scrollWidth - scroll.clientWidth;
+      scroll.scrollTo(Math.max(0, Math.min(room, scroll.scrollWidth * plotTodayFraction(img.src) - scroll.clientWidth * 0.6)), 0);
+    };
+    if (img.complete && img.naturalWidth) start(); else img.addEventListener("load", start, { once: true });
+    closeBtn.focus({ preventScroll: true });
+  }
+  // SNOTEL plots run Oct-Sep, Mesonet plots end today, the rest are Jan-Dec.
+  function plotTodayFraction(src) {
+    if (/drought-indicators/.test(src)) return 1;
+    const now = new Date(), y = now.getFullYear();
+    const from = /snotel/i.test(src) ? new Date(now.getMonth() >= 9 ? y : y - 1, 9, 1) : new Date(y, 0, 1);
+    return 0.1 + 0.9 * Math.min(1, (now - from) / 31557600000);
+  }
+  function closeViewer() {
+    viewer.hidden = true;
+    scroll.replaceChildren();
+    const h = content.querySelector(".plot-hint button");
+    if (h) h.focus({ preventScroll: true });
+  }
+  closeBtn.addEventListener("click", closeViewer);
+  fitBtn.addEventListener("click", function () { setFit(!viewer.classList.contains("fit")); });
+  // Capture phase: Escape closes the viewer only, not the panel behind it.
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !viewer.hidden) { e.stopImmediatePropagation(); closeViewer(); }
+  }, true);
+
+  // The panel can open right under the finger. Swallow the browser's own click
+  // from that same tap so it can't also open the plot, a link or the close button.
+  panel.addEventListener("click", function (e) {
+    if (performance.now() - _lastMapTapAt < 350) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  content.addEventListener("click", function (e) {
+    if (e.target.tagName === "IMG" && isMobileView()) openViewer(e.target);
+  });
+  new MutationObserver(function () {
+    const img = content.querySelector("img");
+    const hint = content.querySelector(".plot-hint");
+    if (!img) { if (hint) hint.remove(); return; }
+    if (hint) return;
+    const h = document.createElement("div");
+    h.className = "plot-hint";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Tap plot to enlarge";
+    b.addEventListener("click", function () { openViewer(content.querySelector("img")); });
+    h.appendChild(b);
+    img.after(h);
+    keepTapVisible();
+  }).observe(content, { childList: true });
+
+  // Slide the map up if the sheet would cover the station that was tapped.
+  function keepTapVisible() {
+    if (!isMobileView() || !_lastMapTap) return;
+    requestAnimationFrame(function () {
+      const px = map.getPixelFromCoordinate(_lastMapTap);
+      if (!px) return;
+      const mapTop = document.getElementById("map").getBoundingClientRect().top;
+      const limit = window.innerHeight - panel.offsetHeight - mapTop - 24;
+      if (px[1] <= limit || limit < 40) return;
+      const view = map.getView();
+      const c = map.getPixelFromCoordinate(view.getCenter());
+      view.animate({ center: map.getCoordinateFromPixel([c[0], c[1] + px[1] - limit]), duration: 250 });
+    });
+  }
+}());
 
 /* ── Drag + Resize for #flow-panel ───────────────────────────── */
 (function () {
@@ -8640,8 +9356,50 @@ function saveState() {
   // State is tracked in memory; URL is only updated when user clicks Share
 }
 
+// Overlays in share links: ?ov=psa:median,huc8:outline,usdm,snotel
+// Only differences from the default view (state and county outlines) are written.
+const OV_DEFAULTS = { state: 'outline', county: 'outline' };
+const OV_STATIONS = { usgs: 'usgs-btn', snotel: 'snotel-btn', ghcn: 'ghcn-btn' };
+function overlayMode(type) {
+  const ids = OV_CHECKBOXES[type];
+  return document.getElementById(ids.avg).checked ? 'median' : document.getElementById(ids.boundary).checked ? 'outline' : 'off';
+}
+function overlaysToParam() {
+  const out = [], hucOn = overlayMode('huc') !== 'off';
+  Object.keys(OV_CHECKBOXES).forEach(type => {
+    const mode = overlayMode(type);
+    // Turning watersheds on hides counties, so then the county mode is always explicit.
+    if (mode === (OV_DEFAULTS[type] || 'off') && !(type === 'county' && hucOn)) return;
+    out.push(type + (type === 'huc' ? document.getElementById('huc-level').value : '') + ':' + mode);
+  });
+  if (document.getElementById('usdm-chk').checked) out.push('usdm');
+  Object.keys(OV_STATIONS).forEach(k => { if (document.getElementById(OV_STATIONS[k]).classList.contains('is-on')) out.push(k); });
+  return out.join(',');
+}
+function restoreOverlays(param) {
+  const items = param.split(',').map(p => p.split(':'));
+  items.sort((a, b) => /^huc/.test(b[0]) - /^huc/.test(a[0]));   // watersheds first: they switch counties off
+  items.forEach(([key, mode]) => {
+    if (key === 'usdm') {
+      const chk = document.getElementById('usdm-chk');
+      if (!chk.checked) { chk.checked = true; chk.dispatchEvent(new Event('change')); }
+    } else if (Object.hasOwn(OV_STATIONS, key)) {
+      const btn = document.getElementById(OV_STATIONS[key]);
+      if (!btn.classList.contains('is-on') && !btn.disabled) btn.click();
+    } else if (['off', 'outline', 'median'].includes(mode)) {
+      const huc = /^huc(2|4|6|8|10)$/.exec(key);
+      if (huc) document.getElementById('huc-level').value = huc[1];
+      const type = huc ? 'huc' : key;
+      if (Object.keys(OV_CHECKBOXES).includes(type)) setOverlayMode(type, mode);
+    }
+  });
+  refreshOverlayPanelState();
+}
+
 function buildShareUrl() {
   const qp = new URLSearchParams();
+  const ov = overlaysToParam();
+  if (ov) qp.set('ov', ov);
   if (activeTheme && activeTheme !== 'dark') qp.set('theme', activeTheme);
   if (activeBasemap && activeBasemap !== 'natgeo') qp.set('basemap', activeBasemap);
 
@@ -8701,6 +9459,32 @@ function setupModal(overlayId, closeBtnId) {
   document.getElementById(overlayId).addEventListener("click", function(e) {
     if (e.target === this) this.classList.remove("active");
   });
+  // Dialog semantics, focus in on open / back on close, Tab stays inside.
+  const overlay = document.getElementById(overlayId);
+  const dialog = overlay.firstElementChild;
+  const heading = dialog.querySelector("h3");
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-label", heading ? heading.textContent : "Welcome to the Drought Data Dashboard");
+  let wasOpen = false, returnTo = null;
+  new MutationObserver(function() {
+    const open = overlay.classList.contains("active");
+    if (open === wasOpen) return;
+    wasOpen = open;
+    if (open) {
+      returnTo = document.activeElement;
+      document.getElementById(closeBtnId).focus({ preventScroll: true });
+    } else if (returnTo && returnTo.isConnected && !document.querySelector(".modal-overlay.active")) {
+      returnTo.focus({ preventScroll: true });
+    }
+  }).observe(overlay, { attributes: true, attributeFilter: ["class"] });
+  overlay.addEventListener("keydown", function(e) {
+    if (e.key !== "Tab") return;
+    const f = [...dialog.querySelectorAll("a[href], button, iframe, input, select")].filter(el => el.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
 }
 setupModal("share-modal-overlay", "share-close-btn");
 setupModal("tips-modal-overlay", "tips-close-btn");
@@ -8753,6 +9537,7 @@ const PARTNERS = [
     { name: 'USGS NWIS', short: 'USG', href: 'https://waterdata.usgs.gov/nwis', note: 'U.S. Geological Survey — streamflow percentiles.' },
     { name: 'U.S. Drought Monitor', short: 'DM', href: 'https://droughtmonitor.unl.edu/', note: 'NDMC / USDA / NOAA — weekly drought classifications.' },
     { name: 'Census AIANNH', short: 'CEN', href: 'https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html', note: 'U.S. Census Bureau TIGER/Line — reservation and tribal statistical area boundaries.' },
+    { name: 'NIFC Predictive Services', short: 'NIF', href: 'https://data-nifc.opendata.arcgis.com/datasets/predictive-service-area-psa-boundaries-public/', note: 'National Interagency Fire Center / NWCG — Predictive Service Area boundaries.' },
     { name: 'USGS WBD', short: 'WBD', href: 'https://www.usgs.gov/national-hydrography/watershed-boundary-dataset', note: 'Watershed Boundary Dataset (HUC).' },
   ]},
 ];
@@ -8796,17 +9581,13 @@ const PARTNERS = [
     (window._deferredHintFades || []).forEach(function(fn) { fn(); });
     window._deferredHintFades = [];
   }
-  document.getElementById('welcome-close-btn').addEventListener('click', function() {
+  // Seen however it closes: Get Started, See Partners, backdrop, or Escape.
+  var wOverlay = document.getElementById('welcome-modal-overlay');
+  new MutationObserver(function() {
+    if (wOverlay.classList.contains('active')) return;
     localStorage.setItem('d3-welcome-seen', '1');
     flushDeferredHints();
-  });
-  // Also mark as seen if they click the overlay background to dismiss
-  document.getElementById('welcome-modal-overlay').addEventListener('click', function(e) {
-    if (e.target === this) {
-      localStorage.setItem('d3-welcome-seen', '1');
-      flushDeferredHints();
-    }
-  });
+  }).observe(wOverlay, { attributes: true, attributeFilter: ['class'] });
 })();
 window.buildShareUrl = buildShareUrl;
 
@@ -8907,6 +9688,8 @@ function initCustomSelect() {
   const trigger = container.querySelector('.cs-trigger');
   const panel = container.querySelector('.cs-panel');
   panel.innerHTML = '';
+  panel.setAttribute('role', 'listbox');
+  panel.setAttribute('aria-label', 'Data layer');
 
   const groups = sel.querySelectorAll('optgroup');
   groups.forEach(grp => {
@@ -8917,6 +9700,7 @@ function initCustomSelect() {
     grp.querySelectorAll('option').forEach(opt => {
       const item = document.createElement('div');
       item.className = 'cs-item';
+      item.setAttribute('role', 'option');
       item.dataset.value = opt.value;
       const label = document.createElement('span');
       label.className = 'cs-item-label';
@@ -8953,19 +9737,34 @@ function initCustomSelect() {
     panel.style.top = (rect.bottom + 4) + 'px';
     panel.style.left = rect.left + 'px';
     panel.style.width = rect.width + 'px';
+    panel.style.maxHeight = Math.max(160, Math.min(460, window.innerHeight - rect.bottom - 16)) + 'px';
   }
+  function openPanel() {
+    positionPanel();
+    container.classList.add('open');
+    const active = panel.querySelector('.cs-item.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+  }
+  // Arrow keys move the highlight without choosing, so closing puts it back on
+  // the layer that is actually displayed.
+  new MutationObserver(() => {
+    const open = container.classList.contains('open');
+    trigger.setAttribute('aria-expanded', String(open));
+    if (!open) {
+      hideFlagTip();
+      panel.querySelectorAll('.cs-item').forEach(i => i.classList.toggle('active', !convActive && i.dataset.value === activeVar));
+    }
+  }).observe(container, { attributes: true, attributeFilter: ['class'] });
 
   trigger.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!container.classList.contains('open')) {
-      positionPanel();
-    }
-    const isOpen = container.classList.toggle('open');
-    if (isOpen) {
-      const active = panel.querySelector('.cs-item.active');
-      if (active) active.scrollIntoView({ block: 'nearest' });
-    }
+    if (container.classList.contains('open')) container.classList.remove('open');
+    else openPanel();
   });
+  // The panel is position:fixed; keep it attached to its trigger.
+  const follow = () => { if (container.classList.contains('open')) positionPanel(); };
+  document.querySelector('.sidebar-inner').addEventListener('scroll', follow);
+  window.addEventListener('resize', follow);
 
   document.addEventListener('click', (e) => {
     if (!container.contains(e.target)) container.classList.remove('open');
@@ -8975,7 +9774,7 @@ function initCustomSelect() {
     const isOpen = container.classList.contains('open');
     if (!isOpen && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
       e.preventDefault();
-      container.classList.add('open');
+      openPanel();
       return;
     }
     if (!isOpen) return;
@@ -8993,7 +9792,7 @@ function initCustomSelect() {
       items.forEach(i => i.classList.remove('active'));
       items[prev].classList.add('active');
       items[prev].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (curr >= 0) items[curr].click();
     } else if (e.key === 'Escape') {
@@ -9007,10 +9806,12 @@ function initCustomSelect() {
    ════════════════════════════════════════════════════════════════ */
 initCollapsibles();
 initCustomSelect();
-loadStates();
+const _statesReady = loadStates();
 // Counties are default-on but ~200KB topojson + ~3k-feature parse — defer off the
 // critical path so the map + raster paint first, then counties populate.
-(window.requestIdleCallback || function(cb){ setTimeout(cb, 200); })(function(){ loadCounties(); });
+const _countiesReady = new Promise(function(done) {
+  (window.requestIdleCallback || function(cb){ setTimeout(cb, 200); })(function(){ loadCounties().then(done); });
+});
 // Tribal (Census AIANNH TopoJSON, ~900KB) is off by default, but its boundaries feed the
 // Zoom-to-Location dropdown, so load it at boot off the critical path like counties.
 // Builds the layer without adding it to the map; the tribal-chk toggle adds it.
@@ -9038,7 +9839,8 @@ if (savedState) {
   }
   const csTrigger = document.querySelector('#custom-var-select .cs-label');
   const selOpt = document.getElementById('var-select').selectedOptions[0];
-  if (csTrigger && selOpt) csTrigger.textContent = selOpt.textContent;
+  // Layers retired from the menu still open from old links.
+  if (csTrigger) csTrigger.textContent = selOpt ? selOpt.textContent : VAR_CONFIG[activeVar].label;
   // Update timescale buttons
   document.querySelectorAll('.ts-btn').forEach(b => b.classList.toggle('active', b.dataset.ts === activeTS));
   // Update period buttons
@@ -9069,8 +9871,8 @@ if (savedState) {
     setTimeout(function() { _programmaticMove = false; }, 500);
   }
 
-  // Handle HHP — hide timescale and period sections
-  if (activeVar === 'hhp') {
+  // HHP and SNODAS — hide timescale and period sections
+  if (activeVar === 'hhp' || (VAR_CONFIG[activeVar] && VAR_CONFIG[activeVar].isSnodas)) {
     const tsLabel = document.querySelector(".section-label[data-sec='sec-timescale']");
     const tsBody = document.getElementById("sec-timescale");
     const prLabel = document.querySelector(".section-label[data-sec='sec-period']");
@@ -9113,6 +9915,7 @@ if (savedState) {
   if (savedState.basemap && savedState.basemap !== 'natgeo' && BASEMAPS[savedState.basemap]) {
     activeBasemap = savedState.basemap;
     basemapSource.setUrl(BASEMAPS[activeBasemap].url);
+    document.getElementById('map').classList.toggle('basemap-grey', !!BASEMAPS[activeBasemap].grey);
     document.querySelectorAll("#basemap-strip .basemap-btn").forEach(b => {
       b.classList.toggle("active", b.dataset.basemap === activeBasemap);
     });
@@ -9180,6 +9983,10 @@ if (activeVar === 'hhp') {
   loadLayer(activeVar, activeTS, activePeriod);
 }
 
+// Overlays from a share link, once the default boundary layers exist to act on.
+const _sharedOverlays = savedState && new URLSearchParams(window.location.search).get('ov');
+if (_sharedOverlays) Promise.all([_statesReady, _countiesReady]).then(function() { restoreOverlays(_sharedOverlays); });
+
 // Popstate handler
 window.addEventListener('popstate', function() {
   const st = loadState();
@@ -9218,7 +10025,7 @@ window.addEventListener('popstate', function() {
   const prBody = document.getElementById("sec-period");
   const tsLabel = document.querySelector(".section-label[data-sec='sec-timescale']");
   const tsBody = document.getElementById("sec-timescale");
-  const isHhp = activeVar === 'hhp';
+  const isHhp = activeVar === 'hhp' || (VAR_CONFIG[activeVar] && VAR_CONFIG[activeVar].isSnodas);
   const isSm = VAR_CONFIG[activeVar] && VAR_CONFIG[activeVar].isHhpSm;
   const isCdd = VAR_CONFIG[activeVar] && VAR_CONFIG[activeVar].isCdd;
   const hideSmTs = isSm && !HHP_SM_SHOW_TIMESCALES;
@@ -9328,12 +10135,16 @@ window.addEventListener('popstate', function() {
         const triggerBtn = el.querySelector('button');
         const header = document.createElement('div');
         header.textContent = (triggerBtn ? triggerBtn.textContent : el.textContent).replace(/[▾▸]/g, '').trim();
-        header.style.cssText = 'padding:6px 16px 2px;font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim);font-family:var(--font-display);';
+        header.className = 'nav-more-head';
         dropdown.appendChild(header);
         // Iterate links and modal-opener buttons in document order so subsections
         // (Methods / Data Archive / Help, etc.) read top-to-bottom as authored.
-        innerDropdown.querySelectorAll('a, button[onclick]').forEach(item => {
-          if (item.tagName === 'A') {
+        innerDropdown.querySelectorAll('.nav-dd-head, a, button[onclick]').forEach(item => {
+          if (item.classList.contains('nav-dd-head')) {
+            const sub = item.cloneNode(true);
+            sub.classList.add('nav-more-sub');
+            dropdown.appendChild(sub);
+          } else if (item.tagName === 'A') {
             const a = document.createElement('a');
             a.href = item.href;
             a.target = '_blank';
@@ -9345,7 +10156,7 @@ window.addEventListener('popstate', function() {
             // Button that opens a modal — preserve inline onclick via cloneNode
             const clone = item.cloneNode(true);
             clone.removeAttribute('id');
-            clone.style.cssText = '';
+            clone.removeAttribute('class');
             clone.addEventListener('click', () => dropdown.classList.remove('open'));
             dropdown.appendChild(clone);
           }
@@ -9379,6 +10190,14 @@ window.addEventListener('popstate', function() {
     e.preventDefault();
     dropdown.classList.toggle('open');
   });
+  new MutationObserver(() => {
+    const open = dropdown.classList.contains('open');
+    moreBtn.setAttribute('aria-expanded', String(open));
+    if (open) { const h = document.getElementById('sidebar-hint'); if (h) h.remove(); }
+  }).observe(dropdown, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dropdown.classList.contains('open')) { dropdown.classList.remove('open'); moreBtn.focus(); }
+  });
 
   document.addEventListener('click', (e) => {
     if (!moreWrap.contains(e.target)) dropdown.classList.remove('open');
@@ -9387,6 +10206,8 @@ window.addEventListener('popstate', function() {
 
   window.addEventListener('resize', updateOverflow);
   updateOverflow();
+  // Re-measure once web fonts swap in; fallback-font widths differ.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateOverflow);
 })();
 
 // Mobile overlay click closes sidebar
@@ -9418,11 +10239,7 @@ window._debug = { get cogLayer() { return cogLayer; }, get map() { return map; }
     <h3>Tips & Shortcuts</h3>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>
-      <div class="tips-text"><strong>Share your view.</strong> Click <strong>Share</strong> in the toolbar to generate a link that captures your current variable, timescale, reference period, and map position. Anyone opening the link will see exactly what you see.</div>
-    </div>
-    <div class="tips-item">
-      <div class="tips-icon"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div>
-      <div class="tips-text"><strong>Save a view.</strong> Click <strong>Share</strong> to generate a link that captures your current settings. Bookmark or save that link to return to the exact same view later.</div>
+      <div class="tips-text"><strong>Share your view.</strong> Click <strong>Share</strong> in the toolbar to generate a link that captures your current variable, timescale, reference period, overlays, and map position. Send it to a colleague, or bookmark it to come back to the same view.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
@@ -9430,15 +10247,19 @@ window._debug = { get cogLayer() { return cogLayer; }, get map() { return map; }
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></div>
-      <div class="tips-text"><strong>Point query.</strong> With the point query tool active (on by default), click anywhere on the map to see the exact value and color at that location.</div>
+      <div class="tips-text"><strong>Point query.</strong> With the point query tool active (on by default), click anywhere on the map to see the exact value and color at that location. For drought indices and percentiles, the popup also charts every timescale; choose a bar to map it.</div>
+    </div>
+    <div class="tips-item">
+      <div class="tips-icon"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="18" x2="10" y2="18"/></svg></div>
+      <div class="tips-text"><strong>Rank areas.</strong> Under <strong>Overlays</strong>, set any boundary to <strong>Median</strong>, then use the <strong>Rank</strong> button on the map to list areas from driest to wettest, zoom to one, or download the list as a CSV.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
-      <div class="tips-text"><strong>Data Archive.</strong> Click <strong>Data Archive</strong> in the toolbar to access the full historical archive of drought data for download and analysis.</div>
+      <div class="tips-text"><strong>Data Archive.</strong> Open <strong>Resources</strong> in the toolbar and look under <strong>Data Archive</strong> to access the full historical archive of drought data for download and analysis.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div>
-      <div class="tips-text"><strong>Methods documentation.</strong> Click <strong>Methods</strong> to read detailed documentation on how each variable is calculated and what data sources are used.</div>
+      <div class="tips-text"><strong>Methods documentation.</strong> Open <strong>Resources</strong> and look under <strong>Methods</strong> to read detailed documentation on how each variable is calculated and what data sources are used.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
@@ -9446,7 +10267,7 @@ window._debug = { get cogLayer() { return cogLayer; }, get map() { return map; }
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg></div>
-      <div class="tips-text"><strong>Open source.</strong> Click <strong>GitHub</strong> to view the source code and data pipeline behind this dashboard.</div>
+      <div class="tips-text"><strong>Open source.</strong> Open <strong>Resources</strong> and look under <strong>Source Code</strong> to view the source code and data pipeline behind this dashboard.</div>
     </div>
     <div class="tips-item">
       <div class="tips-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
@@ -9459,7 +10280,7 @@ window._debug = { get cogLayer() { return cogLayer; }, get map() { return map; }
 <div id="feedback-modal-overlay" class="modal-overlay">
   <div id="feedback-modal">
     <h3>Feedback</h3>
-    <iframe src="https://docs.google.com/forms/d/e/1FAIpQLScDObvowrbB4njNZeqJDXj_BzCQqnkqndVXeIwC6bKVxpgsKw/viewform?embedded=true" loading="lazy"></iframe>
+    <iframe title="Feedback form" src="https://docs.google.com/forms/d/e/1FAIpQLScDObvowrbB4njNZeqJDXj_BzCQqnkqndVXeIwC6bKVxpgsKw/viewform?embedded=true" loading="lazy"></iframe>
     <button id="feedback-close-btn">Close</button>
   </div>
 </div>

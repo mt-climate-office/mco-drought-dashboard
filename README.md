@@ -13,8 +13,11 @@ An interactive web dashboard for visualizing drought conditions and water availa
 - **Three reference periods**: rolling 30-year baseline (the 30 complete years before the current year), the fixed 1991–2020 climate normal, and the full period of record (the longest available, through the year before the current year). The current year is never part of its own reference period.
 - **Convergence of Evidence tool** — composite multiple drought indices (any combination of SPI, SPEI, EDDI, SVPDI at different timescales) using median or mean, computed on the fly per pixel
 - **Point query** — click anywhere to inspect exact raster values; convergence mode shows all individual index values plus the composite
+- **Drought profile** — for indices and percentiles, the point query popup charts all 11 timescales at that location; choose a bar to map it
+- **Area rankings** — set any boundary overlay to Median to rank its areas from driest to wettest, zoom to one, or download a CSV
+- **Share links** — capture the layer, timescale, reference period, overlays, and map position
 - **Interpolation toggle** — switch between nearest-neighbor (crisp grid cells) and bilinear (smooth) rendering
-- **Overlays**: state and county boundaries, tribal nations, U.S. Drought Monitor (weekly), USGS stream gauges, HHP streamflow basins
+- **Overlays**: state and county boundaries, tribal nations, fire Predictive Service Areas (NIFC), watersheds, U.S. Drought Monitor (weekly), USGS stream gauges, HHP streamflow basins
 - **Basemap options**: CartoDB Light, Dark, and Voyager; Esri Satellite and NatGeo Topo
 - **Dark, light, and high-contrast themes**
 - **Export**: download the current map view as a high-resolution PNG with title band, legend, and attribution
